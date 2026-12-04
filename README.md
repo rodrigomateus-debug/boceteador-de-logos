@@ -459,6 +459,57 @@ del paso 3.
   y se baja recién al tocar «＋ QR». El dibujo (`qrTrazado`, `qrEnCurvas`) se arma acá
   y lo prueba `test_texto.mjs`, cuadradito por cuadradito.
 
+### Nombres: uno distinto en cada unidad
+
+Para los pedidos personalizados (20 termos con el logo de Soutex y cada uno con el
+nombre de su dueño): **«＋ Nombres»** agrega un texto que en vez de decir siempre lo
+mismo lleva **un nombre por unidad**. En el menú del texto, «Un nombre por unidad» /
+«Igual en todas» pasa de uno a otro.
+
+- **La lista se pega** tal cual viene: de Excel (dos columnas, nombre ⇥ apellido, van
+  en un renglón), de un mail o de WhatsApp. Se sacan solos los números y viñetas del
+  principio («1.», «2)», «•»), el encabezado de la planilla («Nombre y apellido»), los
+  renglones vacíos, los espacios de más y los caracteres invisibles; los acentos sueltos
+  se pegan a su letra. Los repetidos se avisan pero quedan (puede haber dos Juan). Hasta
+  1000 nombres (`NOMBRES_MAX`).
+- **Todos van con la misma letra** y alineados en el mismo punto (centrados, a la
+  izquierda o a la derecha: la alineación del texto). El boceto muestra **el más largo**,
+  que es el que tiene que entrar en el área: el tamaño se ajusta para que entren todos.
+  Con ◀ ▶ se mira cualquier otro en el boceto (la línea de base y el punto de alineación
+  no se mueven) y «El más largo» vuelve a él.
+- **«Cómo se escriben»**: tal cual, MAYÚSCULAS o Nombre Propio («de la Fuente» y las
+  demás partículas en minúscula). Lo que va a la ficha y al taller es lo que se ve.
+- La nota del menú dice cuántos nombres hay contra la cantidad del pedido, qué se limpió,
+  los repetidos, la altura de la letra y cuánto mide el más largo; si la tipografía no
+  tiene alguna letra, qué nombres la llevan. En serigrafía y tampografía avisa que cada
+  nombre necesita su shablón o cliché.
+- Al aplicar, si la ficha no tiene cantidad queda la de la lista.
+- **En la ficha A4** (la vista previa, el PDF que se imprime y el PDF editable) la hoja
+  dice «20 nombres · ver lista» y la sigue **la lista numerada para que el cliente revise
+  cómo está escrito cada nombre**: tipografía, altura de la letra, alineación, el ancho de
+  cada uno, cuál se ve en el boceto, los repetidos y los que tienen letras que faltan. Va
+  en dos columnas y en las hojas que hagan falta (`hojasDeNombres`, que estima el alto de
+  cada renglón por el largo del nombre).
+- **En el paquete del taller**, la carpeta de esa aplicación lleva, en vez del arte único:
+  - `Nombres - una pagina por unidad - medida real.pdf`: una página por unidad, en el
+    orden de la lista, con el resto del arte (el logo, si van unidos) siempre igual y el
+    nombre de esa unidad. Todas las páginas miden lo mismo (el arte con el lugar del
+    nombre más largo), así se imprimen todas en la misma posición.
+  - `Nombres - plancha de 48 cm - medida real.pdf`: los nombres solos, a medida real, en
+    el orden de la lista y separados 0,5 cm, en hojas de hasta 48 × 100 cm (DTF, vinilo,
+    transfer). Las medidas están en `PLANCHA_ANCHO_CM`, `PLANCHA_ALTO_CM` y
+    `PLANCHA_SEP_CM`.
+  - `Nombres en SVG/`: un SVG por nombre (`01 - Juan Perez.svg`), a medida real y con el
+    mismo lienzo para todos, para plotter de corte o láser.
+  - `Lista de nombres.csv` (se abre con Excel: separa con «;» y lleva BOM), con número,
+    nombre, ancho, alto y notas.
+- La plantilla guarda la lista (viaja con el deshacer y con Drive); las curvas de cada
+  nombre se vuelven a armar con la tipografía al hacer el paquete, para no llenar el
+  autoguardado.
+- La lógica pura (limpiar la lista, mayúsculas, dónde cae cada nombre, la plancha, el
+  trazado SVG → PDF, el CSV y las hojas de la lista) está entre los comentarios
+  `nombres por unidad` y la prueba `test_nombres.mjs`.
+
 ### Área de impresión sugerida
 
 Al abrir el boceteador con un producto del shop (o al tocar «📐 Medir solo»), el
@@ -615,8 +666,8 @@ que trae la API (Zecat, X-Trade, Promoproductos, Nuevas Formas…): no es un pro
 abierto. Si aparece un proveedor nuevo con fotos en otro dominio, se suma a
 `HOSTS_FOTOS`. No necesita variables.
 
-Pruebas: `node test_shop.mjs`, `node test_medir_producto.mjs`, `node test_medidas.mjs` y
-`node test_tecnicas.mjs`.
+Pruebas: `node test_shop.mjs`, `node test_medir_producto.mjs`, `node test_medidas.mjs`,
+`node test_tecnicas.mjs` y `node test_nombres.mjs`.
 
 ## PDF editable para CorelDRAW
 
@@ -669,6 +720,10 @@ proveedor (por mail o WhatsApp) para que imprima sin preguntar nada:
     más los que se adjuntan con «📎 Adjuntar original del cliente» (EPS, CDR…).
 - `LEEME - Ficha tecnica.pdf`: medida, técnica, colores/Pantone, cantidad y
   qué archivo usar para producir cada aplicación.
+- Con **un nombre distinto en cada unidad**, la carpeta lleva el PDF con una página por
+  unidad, la plancha, un SVG por nombre y la lista en CSV (ver «Nombres: uno distinto en
+  cada unidad»). La revisión avisa si la cantidad no coincide con la lista y si la
+  técnica necesita un shablón por nombre.
 
 ### Cómo se arma el arte en curvas
 
@@ -933,6 +988,7 @@ credencial en Google Cloud. Cada usuario también puede pegar otro con el botón
 - [x] Calar una forma con lo que tiene encima, deshacer / rehacer, duplicar y teclado
 - [x] QR en curvas con el link que se le pegue (sin fondo o con el fondo impreso) y tocar afuera para deseleccionar
 - [x] QR con lugar para un logo en el centro (que lo acompaña) y con menos cuadraditos
+- [x] Nombres: uno distinto en cada unidad, con la lista en la ficha y un PDF por unidad, plancha, SVG y CSV para el taller
 - [ ] Texto en arco
 - [ ] Fase 2 — Links compartibles y aprobación del cliente
 - [ ] Fase 3 — Cotización conectada (ver `cotizador-formas.html`)

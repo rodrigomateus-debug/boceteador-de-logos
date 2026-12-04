@@ -584,7 +584,8 @@ iframe#preview{width:794px; height:1123px; border:none; display:block; backgroun
 #bocetoModal .agregarRow{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; margin-top:10px}
 #bocetoModal .agregarRow .btn{flex:1; width:auto; margin:0; padding:9px 12px; font-size:13px}
 #bocetoModal .agregarRow .btn[hidden]{display:none}
-#bocetoModal .agregarRow #addLogoBtn{grid-column:1 / -1} /* con el QR son cinco: «Otro logo» va a lo ancho y el resto queda de a dos */
+#bocetoModal .agregarRow #addLogoBtn, #bocetoModal .agregarRow #addNombresBtn{grid-column:1 / -1} /* «Otro logo» y «Nombres» van a lo ancho y el resto queda de a dos */
+#bocetoModal .agregarRow #addNombresBtn small{font-weight:500; opacity:.75}
 #bocetoModal .capasRow{display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:8px}
 #bocetoModal .capasRow .label{margin-right:2px; letter-spacing:.08em}
 #bocetoModal .capasRow button{width:auto; margin:0; padding:5px 10px; border:1.5px solid var(--formas-gray-200); border-radius:9px; background:#fff; font-family:var(--font-primary); font-size:12px; font-weight:600; color:var(--formas-navy); cursor:pointer}
@@ -630,6 +631,21 @@ iframe#preview{width:794px; height:1123px; border:none; display:block; backgroun
 #bocetoModal .txtNota div + div{margin-top:4px}
 #bocetoModal .txtAviso{margin-top:8px; padding:8px 10px; border-radius:10px; background:#FFF6DB; color:#5C4300; font-size:12px; font-weight:600; line-height:1.4}
 #bocetoModal .txtAviso div + div{margin-top:4px}
+/* «Un nombre por unidad»: la lista, cuál se ve en el boceto y cómo se escriben */
+#bocetoModal .txtModo{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:5px; margin:0 0 8px}
+#bocetoModal .txtModo button{padding:6px 4px; font-size:11.5px}
+#bocetoModal #lbPopTexto #txtNombres{min-height:96px; max-height:180px; font-size:14px}
+#bocetoModal .nomNav{display:flex; align-items:center; gap:6px; margin-top:8px}
+#bocetoModal .nomNav button{width:auto; margin:0; padding:5px 9px; border:1.5px solid var(--formas-gray-200); border-radius:9px; background:#fff; font-family:var(--font-primary); font-size:12px; font-weight:700; color:var(--formas-navy); cursor:pointer}
+#bocetoModal .nomNav button:hover:not(:disabled){background:var(--formas-gray-50)}
+#bocetoModal .nomNav button:disabled{opacity:.4; cursor:default}
+#bocetoModal .nomNav button[aria-pressed="true"]{background:var(--formas-gray-100); border-color:var(--formas-navy)}
+#bocetoModal .nomNav span{flex:1; min-width:0; font-size:12px; font-weight:600; line-height:1.3; color:var(--formas-ink); text-align:center}
+#bocetoModal .nomNav span small,#bocetoModal .nomNav span b{display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+#bocetoModal .nomNav span small{font-size:10.5px; font-weight:600; color:var(--formas-gray-500)}
+#bocetoModal .nomNav .nomLargo{font-size:11px}
+#bocetoModal #txtNomNota .ok{color:#2B5A0B; font-weight:600}
+#bocetoModal #txtNomNota .ojo{color:#8A4B00; font-weight:600}
 #bocetoModal #lbPopColor .seg.sinFull{grid-template-columns:repeat(4, minmax(0, 1fr))}
 /* el menú «Forma» */
 #bocetoModal #lbPopForma{width:min(380px, calc(100vw - 40px))}
@@ -1287,7 +1303,26 @@ html,body{margin:0;padding:0;background:#EDEDF2}
             <div class="txtCols">
               <div class="txtCol">
                 <div class="txtCab"><span class="lbPopTit">Texto</span><button type="button" class="txtListo" id="txtListo">Listo</button></div>
+                <div class="seg txtModo" id="txtModo" role="group" aria-label="Qué dice en cada unidad">
+                  <button type="button" data-modo="igual" aria-pressed="true" title="El mismo texto en todas las unidades">Igual en todas</button>
+                  <button type="button" data-modo="nombres" aria-pressed="false" title="Cada unidad con su nombre: pegás la lista y cada una lleva el suyo">Un nombre por unidad</button>
+                </div>
                 <textarea id="txtTexto" rows="2" maxlength="200" placeholder="Escribí el texto" aria-label="Texto" spellcheck="true"></textarea>
+                <div id="txtNombresBox" hidden>
+                  <textarea id="txtNombres" rows="5" placeholder="Pegá la lista: un nombre por renglón (de Excel, de un mail o de WhatsApp)" aria-label="Nombres, uno por renglón" aria-describedby="txtNomNota" spellcheck="false" autocomplete="off"></textarea>
+                  <div class="nomNav" id="txtNomNav">
+                    <button type="button" id="txtNomAnt" aria-label="Ver el nombre anterior" title="Ver el nombre anterior en el boceto">◀</button>
+                    <span id="txtNomVer" aria-live="polite"></span>
+                    <button type="button" id="txtNomSig" aria-label="Ver el nombre siguiente" title="Ver el nombre siguiente en el boceto">▶</button>
+                    <button type="button" id="txtNomLargo" class="nomLargo" title="Mostrar en el boceto el nombre más largo: es el que tiene que entrar">El más largo</button>
+                  </div>
+                  <div class="txtFila"><span class="lbPopTit" id="txtCajaTit">Cómo se escriben</span><div class="seg" id="txtCaja" role="group" aria-labelledby="txtCajaTit">
+                    <button type="button" data-caja="tal" aria-pressed="true" title="Tal cual están en la lista">Tal cual</button>
+                    <button type="button" data-caja="mayus" aria-pressed="false" title="Todo en mayúsculas">MAYÚSCULAS</button>
+                    <button type="button" data-caja="propio" aria-pressed="false" title="Cada palabra con mayúscula: «María de los Ángeles»">Nombre Propio</button>
+                  </div></div>
+                  <div class="txtNota" id="txtNomNota" aria-live="polite"></div>
+                </div>
                 <div class="txtAviso" id="txtAviso" role="status" aria-live="polite" hidden></div>
                 <div class="lbPopTit txtTit" id="txtFuenteTit">Tipografía · <span id="txtFuenteNom"></span></div>
                 <div id="txtFuentes" role="listbox" aria-labelledby="txtFuenteTit" aria-describedby="txtFuentesAyuda"></div>
@@ -1544,6 +1579,7 @@ html,body{margin:0;padding:0;background:#EDEDF2}
           <button class="btn btn-secondary" type="button" id="addFormaBtn" title="Rectángulo, círculo, estrella, escudo… con relleno o solo el contorno: va en curvas al taller">＋ Forma</button>
           <button class="btn btn-secondary" type="button" id="addIconoBtn" title="Un ícono (teléfono, mail, redes, comida, deportes…): va en curvas al taller">＋ Ícono</button>
           <button class="btn btn-secondary" type="button" id="addQrBtn" title="Un código QR con el link que le pegues: va en curvas al taller">＋ QR</button>
+          <button class="btn btn-secondary" type="button" id="addNombresBtn" title="Un nombre distinto en cada unidad (20 termos, cada uno con el suyo): pegás la lista y va a la ficha y al taller uno por uno">＋ Nombres <small>· uno distinto en cada unidad</small></button>
         </div>
         <div class="note" id="textoNote" role="status" aria-live="polite" hidden>⚠ <span id="textoNoteTxt"></span></div>
         <div class="field" id="unitField" hidden>
@@ -1932,11 +1968,16 @@ function buildPage(p, num, total, enPantalla){
   const f = id => esc((p.fields && p.fields[id]) || '');
   const mw = f('f_medida_w'), mh = f('f_medida_h');
   const pos = f('f_posicion');
-  const hojaBadge = total > 1
+  const N = nombresDeHoja(p);
+  // un nombre por unidad: lo dice arriba, y la lista va en la hoja que sigue
+  const chipNombres = N ? '<div style="text-align:right; padding:4px 12px; border-radius:10px; background:#F1FBE4; border:1px solid #C5ED93;">'
+    + '<span style="font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:#2B5A0B; white-space:nowrap;">' + N.lista.length + ' nombres · ver lista</span></div>' : '';
+  const hojaBadge = total > 1 || N
     ? '<div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">'
-      + '<div style="text-align:right; padding:4px 12px; border-radius:10px; background:var(--formas-navy,#000085);">'
-      + '<span style="font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:#fff;">Hoja ' + num + '/' + total + '</span></div>'
-      + (pos ? '<div style="font-family:var(--font-display,sans-serif); font-weight:800; font-size:26px; line-height:1.05; letter-spacing:-.01em; color:var(--formas-navy,#000085); text-align:right; max-width:280px;">' + pos + '</div>' : '')
+      + (total > 1 ? '<div style="text-align:right; padding:4px 12px; border-radius:10px; background:var(--formas-navy,#000085);">'
+      + '<span style="font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:#fff;">Hoja ' + num + '/' + total + '</span></div>' : '')
+      + chipNombres
+      + (pos && total > 1 ? '<div style="font-family:var(--font-display,sans-serif); font-weight:800; font-size:26px; line-height:1.05; letter-spacing:-.01em; color:var(--formas-navy,#000085); text-align:right; max-width:280px;">' + pos + '</div>' : '')
       + '</div>'
     : '';
   const vals = {
@@ -1983,7 +2024,83 @@ function buildPage(p, num, total, enPantalla){
   };
   let html = TPL;
   for(const k in vals) html = html.split('{{'+k+'}}').join(vals[k]);
+  if(N) html = html.replace(/<\/body>\s*<\/html>\s*$/, hojasNombresHtml(p, N, num) + '\n</body>\n</html>');
   return html;
+}
+/* ---- la lista de nombres de una hoja (un nombre por unidad), para que el cliente revise cómo está escrito cada
+   uno: va tal cual se imprime. Hojas A4 como la ficha, de a dos columnas ---- */
+function nombresDeHoja(p){
+  const L = ((p && p.arte && p.arte.logos) || []).find(x => x && x.nombres && Array.isArray(x.nombres.lista) && x.nombres.lista.length);
+  return L ? L.nombres : null;
+}
+const NOMBRES_ALIN = { center: 'centrados', left: 'alineados a la izquierda', right: 'alineados a la derecha' };
+// el ancho de cada nombre, con la letra del boceto (sin escala, nada)
+const anchoNombre = (N, i) => N.cmPorU > 0 && N.med && N.med[i] ? (N.med[i][2] - N.med[i][0]) * N.cmPorU : 0;
+/* la altura de la letra, la que midió el boceteador */
+function letraDeHoja(p){
+  const L = ((p.arte && p.arte.logos) || []).find(x => x && x.nombres);
+  return L && L.letra ? L.letra.que + ' de ' + String(L.letra.mm).replace('.', ',') + ' mm' : '';
+}
+/* lo que va en cada renglón de la lista (lo usan la hoja HTML y el PDF): el nombre tal cual se imprime, su ancho con la
+   letra del boceto y las notas (el que se ve en el boceto, los que tienen letras que la tipografía no trae y los
+   repetidos); y cómo se reparten en hojas */
+const NOTA_NOMBRE = { ver: '#000085', falta: '#B03A2E', repetido: '#8A4B00' };
+function modeloNombres(N){
+  const faltan = new Map((N.faltan || []).map(([t, f]) => [t, f]));
+  const repetidos = new Set((N.repetidos || []).map(([t]) => claveNombre(t)));
+  const filas = N.lista.map((t, i) => {
+    const notas = [];
+    if(i === N.ver) notas.push({ tipo: 'ver', txt: 'en el boceto' });
+    if(faltan.has(t)){ const f = faltan.get(t); notas.push({ tipo: 'falta', txt: '⚠ ' + (f && f.length ? 'sin ' + f.join(' ') : 'no se dibuja') }); }
+    if(repetidos.has(claveNombre(t))) notas.push({ tipo: 'repetido', txt: 'repetido' });
+    return { t, w: anchoNombre(N, i), notas };
+  });
+  const hojas = hojasDeNombres(filas.map(f => altoFilaNombre(f.t, f.notas.reduce((s, n) => s + n.txt.length * 6.2 + 8, 0))));
+  return { filas, hojas, dig: String(N.lista.length).length };
+}
+const CAJA_NOMBRES = { tal: 'Tal cual', mayus: 'MAYÚSCULAS', propio: 'Nombre Propio' };
+function hojasNombresHtml(p, N, num){
+  const { filas, hojas, dig } = modeloNombres(N), pos = esc(((p.fields || {}).f_posicion || '').trim()), letra = letraDeHoja(p);
+  const borde = 'var(--border-subtle,#E4E4ED)', gris = 'var(--text-muted,#6E6E85)';
+  const chico = 'font-size:10px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:' + gris + ';';
+  const dato = (k, v, primero) => '<div style="padding:10px 14px;' + (primero ? '' : ' border-left:1px solid ' + borde + ';') + '"><div style="' + chico + '">' + k + '</div><div style="font-size:13.5px; font-weight:600; margin-top:3px;">' + v + '</div></div>';
+  const renglon = i => {
+    const r = filas[i];
+    return '<div style="display:flex; align-items:baseline; gap:10px; padding:5px 0; border-bottom:1px solid ' + borde + ';">'
+      + '<span style="flex:none; width:' + (dig * 8 + 6) + 'px; font-size:11px; font-weight:600; color:' + gris + '; font-variant-numeric:tabular-nums;">' + String(i + 1).padStart(dig, '0') + '</span>'
+      + '<span style="flex:1; min-width:0; font-size:13px; line-height:19px; font-weight:600; color:var(--text-strong,#0B0B23); overflow-wrap:anywhere; white-space:pre-wrap;">' + esc(r.t)
+      + r.notas.map(n => ' <span style="margin-left:6px; font-size:10px; font-weight:700; color:' + NOTA_NOMBRE[n.tipo] + '; white-space:nowrap;">' + esc(n.txt) + '</span>').join('') + '</span>'
+      + '<span style="flex:none; width:44px; text-align:right; font-size:11px; color:' + gris + '; font-variant-numeric:tabular-nums; white-space:nowrap;">' + (r.w ? fmtCmCorto(r.w) + ' cm' : '') + '</span>'
+      + '</div>';
+  };
+  const columna = ([a, b]) => { let h = ''; for(let i = a; i < b; i++) h += renglon(i); return '<div style="min-width:0;">' + h + '</div>'; };
+  return hojas.map((cols, h) => {
+    const a = cols[0][0], b = cols[1][1];
+    return (h ? '' : '<style>@media print{.bcp-nombres{margin-top:0!important}}</style>')
+      + '<div class="bcp-nombres" style="break-before:page; page-break-before:always; width:794px; min-height:1123px; margin:24px auto 0; background:var(--surface-page,#fff); color:var(--text-strong,#0B0B23); font-family:var(--font-primary,sans-serif); padding:48px 52px 40px; display:flex; flex-direction:column;">'
+      + '<header style="display:flex; align-items:flex-end; justify-content:space-between; gap:24px;">'
+      + '<div><div style="font-size:11px; font-weight:600; letter-spacing:.22em; text-transform:uppercase; color:var(--formas-green,#399F4A);">Boceto de producción · Hoja ' + num + (pos ? ' · ' + pos : '') + '</div>'
+      + '<h1 style="font-family:var(--font-display,sans-serif); font-weight:800; font-size:' + (h ? 24 : 32) + 'px; line-height:1; letter-spacing:-.01em; margin:8px 0 0; color:var(--formas-navy,#000085);">Nombres a personalizar' + (hojas.length > 1 ? ' <span style="font-size:.6em; color:' + gris + ';">' + (h + 1) + '/' + hojas.length + '</span>' : '') + '</h1></div>'
+      + '<div style="text-align:right; padding:6px 16px; border-radius:12px; background:var(--sheet-accent,#8EE021);"><div style="font-size:10px; font-weight:700; letter-spacing:.18em; text-transform:uppercase; color:var(--formas-navy,#000085); opacity:.7;">Número de PDV</div>'
+      + '<div style="font-family:var(--font-display,sans-serif); font-weight:800; font-size:20px; line-height:1.1; color:var(--formas-navy,#000085);">' + esc($('f_pdv').value) + '</div></div>'
+      + '</header>'
+      + (h ? '' : '<div style="display:grid; grid-template-columns:1.2fr 1.4fr 0.7fr; margin-top:22px; border:1px solid ' + borde + '; border-radius:14px; overflow:hidden;">'
+        + dato('Cliente', esc($('f_cliente').value), true)
+        + dato('Producto', esc($('f_producto').value.split('\n')[0]))
+        + dato('Unidades', String(N.lista.length)) + '</div>'
+        + '<div style="display:grid; grid-template-columns:1.25fr 1.25fr 1fr 1fr; margin-top:10px; border:1px solid ' + borde + '; border-radius:14px; overflow:hidden;">'
+        + dato('Tipografía', esc(N.fuenteTxt || ''), true)
+        + dato('Letra', letra ? esc(letra) : '—')
+        + dato('Alineación', NOMBRES_ALIN[N.alin] || 'centrados')
+        + dato('Cómo se escriben', CAJA_NOMBRES[N.caja] || 'Tal cual') + '</div>'
+        + '<div style="margin-top:14px; padding:12px 16px; border-radius:14px; background:#F1FBE4; border:1px solid #C5ED93; color:#2B5A0B; font-size:12.5px; line-height:1.5;">'
+        + '<b>Revisá cómo está escrito cada nombre:</b> se imprime tal cual figura en esta lista (mayúsculas, tildes y espacios incluidos). Todos van con la misma letra, ' + (NOMBRES_ALIN[N.alin] || 'centrados') + ' en el mismo lugar; en el boceto se ve «' + esc(N.lista[N.ver] || '') + '» como ejemplo.</div>')
+      + '<div style="display:grid; grid-template-columns:1fr 1fr; column-gap:28px; margin-top:' + (h ? 18 : 16) + 'px; align-items:start;">' + columna(cols[0]) + columna(cols[1]) + '</div>'
+      + '<div style="margin-top:auto; padding-top:18px; display:flex; align-items:center; justify-content:space-between; gap:16px; border-top:1px solid ' + borde + ';">'
+      + '<span style="font-size:10px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:var(--formas-green,#399F4A);">Documento interno</span>'
+      + '<span style="font-size:11px; color:' + gris + ';">Formas Publicitarias · Nombres ' + (a + 1) + ' a ' + b + ' de ' + N.lista.length + '</span></div>'
+      + '</div>';
+  }).join('\n');
 }
 
 function buildCurrent(){
@@ -2024,6 +2141,7 @@ function render(){
   const f = $('preview');
   $('ia_logo').disabled = !imgLogo;
   f.srcdoc = buildCurrent();
+  rescale(); // con un nombre por unidad, la vista lleva las hojas de la lista: cambia el alto
   renderTabs(); // el nombre de la pestaña incluye la posición
   save();
 }
@@ -3014,6 +3132,9 @@ async function arteEnCurvas(r){
   };
   const logos = (r.p.arte && r.p.arte.logos) || [];
   const porLogo = logos.length > 0 && logos.every(L => L.geo && L.crop && L.fullW && (L.prodId || logos.length === 1));
+  // un nombre distinto en cada unidad: su lugar en el arte queda libre y se llena página por página
+  const nomIdx = porLogo ? logos.findIndex(L => L.nombres && Array.isArray(L.nombres.lista) && L.nombres.lista.length) : -1;
+  let slotNom = -1;
   if(porLogo){
     /* en el orden de las capas del boceto (lo de arriba se pinta último), igual que el PNG y el mockup. Antes
        iba en el orden de la lista: un rectángulo «enviado atrás» tapaba el texto en el PDF del taller */
@@ -3022,6 +3143,7 @@ async function arteEnCurvas(r){
       const L = logos[i], lg = r.logos[i] || {}, nom = lg.nom || L.nombre || 'logo';
       const P = pinturaDe(L, r.negro), G = afUbicar(L.geo, Wpt, Hpt);
       const m = { nom, tinta: P ? P.nombre : null };
+      if(i === nomIdx){ m.nom = 'Nombres'; m.metodo = 'nombres'; metodos[i] = m; slotNom = ops.length; ops.push(''); continue; }
       if(metodoCurvas(L, lg, P) !== 'vectorizado'){
         try{
           const { ref, aU } = await curvasDelOriginal(out, lg.rec.blob, lg.an.tipo, L);
@@ -3047,12 +3169,85 @@ async function arteEnCurvas(r){
     metodos.push({ nom: logos.length === 1 ? (r.logos[0] && r.logos[0].nom) || 'logo' : 'el arte', metodo: 'vectorizado', tinta: P ? P.nombre : null });
   }
   const res = page.node.normalizedEntries().Resources;
+  const nombres = slotNom >= 0 ? await nombresEnCurvas(r, logos[nomIdx], afUbicar(logos[nomIdx].geo, Wpt, Hpt), tintaDe) : null;
   if(Object.keys(tintas).length){
     const esp = {}; Object.values(tintas).forEach(t => { esp[t.nombre] = t.ref; });
     res.set(PDFName.of('ColorSpace'), ctx.obj(esp));
   }
-  page.node.set(PDFName.of('Contents'), ctx.register(ctx.flateStream(ops.join('\n'))));
-  return { bytes: await out.save({ useObjectStreams: false }), metodos };
+  if(nombres){
+    /* una página por unidad, en el orden de la lista. Todas del mismo tamaño: el arte más el lugar de todos los
+       nombres (uno más largo que el de muestra, o alineado a un costado, puede salirse del arte del boceto), así
+       el taller los ubica a todos en el mismo lugar */
+    const [x0, y0, x1, y1] = nombres.caja, PW = x1 - x0, PH = y1 - y0;
+    const mover = 'q 1 0 0 1 ' + (+(-x0).toFixed(4)) + ' ' + (+(-y0).toFixed(4)) + ' cm\n';
+    out.setTitle('Nombres - una pagina por unidad - ' + fmtCmTxt(PW / 72 * 2.54) + ' x ' + fmtCmTxt(PH / 72 * 2.54) + ' cm');
+    page.setSize(PW, PH);
+    nombres.ops.forEach((o, i) => {
+      const pg = i ? out.addPage([PW, PH]) : page;
+      if(i) pg.node.set(PDFName.of('Resources'), res);
+      pg.node.set(PDFName.of('TrimBox'), ctx.obj([0, 0, PW, PH]));
+      const todo = ops.slice(); todo[slotNom] = o;
+      pg.node.set(PDFName.of('Contents'), ctx.register(ctx.flateStream(mover + todo.join('\n') + '\nQ')));
+    });
+    delete nombres.ops;
+    nombres.pagW = PW / 72 * 2.54; nombres.pagH = PH / 72 * 2.54;
+  } else page.node.set(PDFName.of('Contents'), ctx.register(ctx.flateStream(ops.join('\n'))));
+  return { bytes: await out.save({ useObjectStreams: false }), metodos, nombres };
+}
+/* los nombres de una aplicación en curvas: lo que va en cada página del PDF por unidad (G: del cuadrado unidad del
+   elemento a puntos del arte, como el resto de los logos), la plancha con todos a medida real y un SVG por nombre.
+   Se vuelven a armar con la tipografía (en el boceto se guarda solo la lista y las medidas) */
+async function nombresEnCurvas(r, L, G, tintaDe){
+  const N = L.nombres;
+  if(typeof window.__nombresEnCurvas !== 'function') throw new Error('no se pudieron armar los nombres');
+  const hechos = await window.__nombresEnCurvas(N);
+  const inks = hechos.nombres.map(h => h && h.d && h.ink ? h.ink : null);
+  const C = cajasNombres(inks, Math.min(N.ver || 0, inks.length - 1), N.alin);
+  if(!C) throw new Error('el nombre de muestra no se pudo pasar a curvas');
+  const { x1: X1, y1: Y1, x2: X2, y2: Y2 } = C.ver, ID = [1, 0, 0, 1, 0, 0];
+  const P = pinturaDe(L, r.negro), cs = tintaDe(P), pinta = P ? opsPintura(P, cs)[0] : '0 0 0 1 k';
+  // cada nombre, corrido según la alineación, al lugar que el de muestra ocupa en el arte
+  const M = C.cajas.map(c => c && afMul([1 / (X2 - X1), 0, 0, 1 / (Y2 - Y1), (c.dx - X1) / (X2 - X1), -Y1 / (Y2 - Y1)], G));
+  let caja = [0, 0, r.artW / 2.54 * 72, r.artH / 2.54 * 72];
+  M.forEach((m, i) => {
+    if(!m) return;
+    const k = inks[i];
+    [[k.x1, k.y1], [k.x2, k.y1], [k.x1, k.y2], [k.x2, k.y2]].forEach(([x, y]) => {
+      const [px, py] = afPt(m, x, y);
+      caja = [Math.min(caja[0], px), Math.min(caja[1], py), Math.max(caja[2], px), Math.max(caja[3], py)];
+    });
+  });
+  const ops = M.map((m, i) => m ? 'q ' + afTxt(m) + ' cm\n' + pinta + '\n' + trazadoAPdf(hechos.nombres[i].d, ID) + '\nf\nQ' : '');
+  // a medida real: los puntos por unidad del SVG salen del mismo lugar que el arte (la medida de la ficha)
+  const sx = Math.hypot(G[0], G[1]) / (X2 - X1), sy = Math.hypot(G[2], G[3]) / (Y2 - Y1), K = 72 / 2.54;
+  const tams = inks.map(k => k ? { w: (k.x2 - k.x1) * sx / K, h: (k.y2 - k.y1) * sy / K } : null);
+  // la plancha: los nombres solos, en el orden de la lista, en hojas de 48 cm de ancho
+  const { PDFDocument, PDFName } = window.PDFLib;
+  const pl = planchaNombres(tams, PLANCHA_ANCHO_CM, PLANCHA_ALTO_CM, PLANCHA_SEP_CM);
+  const doc = await PDFDocument.create(), pctx = doc.context;
+  doc.setTitle('Nombres - plancha - ' + N.lista.length + ' nombres');
+  doc.setCreator('Boceteador Formas Publicitarias'); doc.setProducer('Boceteador Formas Publicitarias');
+  let pintaPl = pinta, espacio = null;
+  if(cs){
+    const fn = pctx.obj({ FunctionType: 2, Domain: [0, 1], C0: [0, 0, 0, 0], C1: P.cmyk, N: 1 });
+    espacio = pctx.obj({ Tinta1: pctx.register(pctx.obj([PDFName.of('Separation'), PDFName.of(P.spot), PDFName.of('DeviceCMYK'), fn])) });
+    pintaPl = '/Tinta1 cs 1 scn';
+  }
+  const porHoja = pl.hojas.map(() => [pintaPl]);
+  pl.pos.forEach((q, i) => {
+    if(!q) return;
+    const k = inks[i], H = pl.hojas[q.hoja].h * K;
+    porHoja[q.hoja].push('q ' + afTxt([sx, 0, 0, -sy, q.x * K - k.x1 * sx, H - q.y * K + k.y1 * sy]) + ' cm\n' + trazadoAPdf(hechos.nombres[i].d, ID) + '\nf\nQ');
+  });
+  pl.hojas.forEach((hj, i) => {
+    const pg = doc.addPage([hj.w * K, hj.h * K]);
+    pg.node.set(PDFName.of('TrimBox'), pctx.obj([0, 0, hj.w * K, hj.h * K]));
+    if(espacio) pg.node.normalizedEntries().Resources.set(PDFName.of('ColorSpace'), espacio);
+    pg.node.set(PDFName.of('Contents'), pctx.register(pctx.flateStream(porHoja[i].join('\n'))));
+  });
+  const svgs = inks.map((k, i) => k ? svgNombre(hechos.nombres[i].d, C.cajas[i], C.todo, sx / K * 10, N.lista[i]) : null);
+  return { ops, caja, n: N.lista.length, lista: N.lista, alin: N.alin, tams, svgs, sinUnir: hechos.sinUnir,
+    vacios: inks.filter(k => !k).length, plancha: await doc.save({ useObjectStreams: false }), hojasPlancha: pl.hojas };
 }
 /* cómo van a salir las curvas de un logo; lo mismo decide la revisión antes de armar nada */
 function metodoCurvas(L, lg, P){
@@ -3122,7 +3317,7 @@ async function revisarPaquete(){
     for(const L of logos){
       const rec = L.origId ? await archGet(L.origId) : null;
       const info = (rec && rec.info) || L.origInfo || null, an = (info && info.analisis) || null;
-      const nom = (info && info.name) || L.nombre || 'logo';
+      const nom = L.nombres ? 'Nombres' : (info && info.name) || L.nombre || 'logo'; // el de los nombres no es «Nombre de muestra Juan.svg»
       const vector = !!(an && an.vector && !an.soloImagen);
       if(vector) hayVector = true;
       if(L.tinte === 'original') todosUnColor = false;
@@ -3153,6 +3348,20 @@ async function revisarPaquete(){
       if(perfil.id === 'laser' && L.tinte === 'original') aviso('lasercolor-' + nom, '"' + nom + '" tiene varios colores: para grabado láser hay que definir qué partes se graban. Lo ideal es pedir la versión a un color.');
       if(adjuntos.length) r.info.push('"' + nom + '" lleva ' + (adjuntos.length === 1 ? 'un archivo adjunto' : adjuntos.length + ' archivos adjuntos') + ' del cliente: ' + adjuntos.map(a => a.x.name).join(', ') + '.');
     }
+    /* un nombre distinto en cada unidad: la cantidad tiene que coincidir con la lista y la técnica tiene que poder
+       cambiar el arte de una unidad a otra */
+    const conNombres = logos.filter(L => L.nombres && Array.isArray(L.nombres.lista) && L.nombres.lista.length);
+    if(conNombres.length){
+      const N = conNombres[0].nombres, n = N.lista.length, cant = cantidadDe($('f_cantidad').value);
+      r.nombres = N;
+      r.info.push('Un nombre distinto en cada unidad: ' + n + ' nombres, todos con la misma letra y ' + (NOMBRES_ALIN[N.alin] || 'centrados') + ' en el mismo lugar. En el boceto se ve «' + (N.lista[N.ver] || N.lista[0]) + '» como ejemplo.');
+      if(cant && cant !== n) aviso('nombres-cantidad', 'La cantidad del pedido es ' + cant + ' y la lista tiene ' + n + ' nombres: ' + (cant > n ? (cant - n === 1 ? 'una unidad queda' : (cant - n) + ' unidades quedan') + ' sin nombre.' : (n - cant === 1 ? 'sobra un nombre.' : 'sobran ' + (n - cant) + ' nombres.')) + ' Corregí la cantidad o la lista en el boceteador.');
+      if(perfil.id === 'serigrafia' || perfil.id === 'tampografia') aviso('nombres-tecnica', 'Un nombre distinto en cada unidad en ' + perfil.nombre + ' necesita ' + (perfil.id === 'serigrafia' ? 'un shablón' : 'un cliché') + ' por nombre (' + n + ' en total). Confirmalo con el taller: lo habitual es hacer los nombres en DTF, vinilo, láser o sublimación.');
+      const fal = (N.faltan || []).filter(([, f]) => !f || f.length);
+      if(fal.length) aviso('nombres-faltan', 'A la tipografía le faltan letras de ' + (fal.length === 1 ? 'un nombre' : fal.length + ' nombres') + ': ' + fal.slice(0, 6).map(([t, f]) => '«' + t + '»' + (f && f.length ? ' (sin ' + f.join(' ') + ')' : '')).join(', ') + (fal.length > 6 ? ' y ' + (fal.length - 6) + ' más' : '') + '. Esas letras quedan en blanco: cambiá la tipografía en el boceteador o confirmalo con el cliente.');
+      if((N.repetidos || []).length) r.info.push('Hay nombres repetidos en la lista (van las veces que figuran): ' + N.repetidos.map(([t, c]) => t + ' ×' + c).join(', ') + '.');
+      if(conNombres.length > 1) aviso('nombres-dos', 'Hay ' + conNombres.length + ' textos con nombres en esta aplicación: solo el primero va distinto en cada unidad; los otros salen con su nombre de muestra.');
+    }
     r.hayVector = hayVector;
     r.negro = perfil.id === 'laser' && todosUnColor;
     /* dos elementos que se pisan y van con la misma tinta: en el mockup se distinguen (el grabado tiene relieve,
@@ -3169,10 +3378,10 @@ async function revisarPaquete(){
     });
     // cómo sale cada logo en el PDF en curvas (lo mismo que después hace arteEnCurvas)
     const porLogo = logos.length > 0 && logos.every(L => L.geo && L.crop && L.fullW && (L.prodId || logos.length === 1));
-    r.logos.forEach(lg => { lg.metodo = porLogo ? metodoCurvas(lg.L, lg, pinturaDe(lg.L, r.negro)) : 'vectorizado'; });
+    r.logos.forEach(lg => { lg.metodo = r.nombres && lg.L.nombres === r.nombres ? 'nombres' : porLogo ? metodoCurvas(lg.L, lg, pinturaDe(lg.L, r.negro)) : 'vectorizado'; });
     const exactos = r.logos.filter(lg => lg.metodo !== 'vectorizado').length;
     // en las técnicas que imprimen imagen (DTF, digital…) el PNG manda: las curvas van solo si son las del cliente
-    r.conCurvas = perfil.raster ? exactos > 0 : true;
+    r.conCurvas = perfil.raster ? exactos > 0 || !!r.nombres : true; // los nombres solo salen en curvas
     if(r.conCurvas && !perfil.raster){
       if(!porLogo) aviso('vect-arte', 'Este boceto se armó antes de que la app guardara cómo están ubicados los logos: el arte en curvas se genera vectorizando la imagen del boceto. Mirá la vista previa; para usar las curvas del cliente, volvé a aplicar el logo desde el boceteador.');
       else r.logos.forEach(lg => {
@@ -3261,13 +3470,17 @@ async function leemePdf(carpetas, generado){
   const caja = ['1. Verificá que el arte mida exactamente lo que dice cada aplicación.',
     '2. El arte va AL DERECHO: no está espejado.',
     '3. Si algo no coincide con el boceto aprobado (Boceto aprobado.pdf), avisá ANTES de imprimir.'];
-  salto(20 + caja.length * 14);
+  if(carpetas.some(k => k.r.nombres)) caja.push('4. Lleva un nombre distinto en cada unidad: cada nombre va UNA vez, tal cual está en la lista. Controlalos contra Lista de nombres.csv.');
+  // los renglones largos siguen abajo (antes se cortaban en el borde)
+  setF('body'); doc.setFontSize(9);
+  const lineasCaja = caja.flatMap(l => doc.splitTextToSize(l, ANCHO - 24));
+  salto(20 + lineasCaja.length * 14);
   doc.setFillColor(241, 251, 228); doc.setDrawColor(...LIMA);
-  doc.roundedRect(M, y, ANCHO, 18 + caja.length * 14, 6, 6, 'FD');
+  doc.roundedRect(M, y, ANCHO, 18 + lineasCaja.length * 14, 6, 6, 'FD');
   setF('bold'); doc.setFontSize(9); doc.setTextColor(43, 90, 11); doc.text('ANTES DE IMPRIMIR', M + 12, y + 14);
   setF('body'); doc.setFontSize(9); doc.setTextColor(...INK);
-  caja.forEach((l, i) => doc.text(l, M + 12, y + 28 + i * 14));
-  y += 26 + caja.length * 14;
+  lineasCaja.forEach((l, i) => doc.text(l, M + 12, y + 28 + i * 14));
+  y += 26 + lineasCaja.length * 14;
   for(const k of carpetas){
     const r = k.r, p = r.p, F = id => (((p.fields || {})[id]) || '').trim();
     y += 6; salto(60);
@@ -3276,7 +3489,13 @@ async function leemePdf(carpetas, generado){
     doc.text('Aplicación ' + r.n + ' · ' + (r.posicion || 'POSICIÓN A DEFINIR'), M, y + 12); y += 22;
     fila('Técnica', !r.tecnica ? 'FALTA DEFINIR' : r.perfil.nombre + (r.tecnica.toLowerCase() !== r.perfil.nombre.toLowerCase() ? ' (' + r.tecnica + ')' : ''));
     fila('Medida final', !r.fuente ? '-' : r.sinMedida ? 'FALTA DEFINIR: el arte va a un tamaño de referencia (' + fmtCmTxt(r.artW) + ' × ' + fmtCmTxt(r.artH) + ' cm) y hay que escalarlo a la medida que se confirme'
-      : fmtCmTxt(r.artW) + ' × ' + fmtCmTxt(r.artH) + ' cm (ancho × alto), sin márgenes');
+      : fmtCmTxt(r.artW) + ' × ' + fmtCmTxt(r.artH) + ' cm (ancho × alto), sin márgenes' + (r.nombres ? ', con el nombre de muestra' : ''));
+    if(r.nombres){
+      const nc = r.curvas && r.curvas.nombres;
+      fila('Nombres', r.nombres.lista.length + ' unidades, cada una con su nombre (' + (NOMBRES_ALIN[r.nombres.alin] || 'centrados') + ', todos con la misma letra). '
+        + (nc ? 'Cada página del PDF por unidad mide ' + fmtCmTxt(nc.pagW) + ' × ' + fmtCmTxt(nc.pagH) + ' cm: el arte con el lugar que ocupa el nombre más largo. Cada nombre mide distinto: ver Lista de nombres.csv.'
+          : 'NO SE PUDIERON ARMAR EN CURVAS: hay que componer cada nombre con la lista, con la tipografía ' + (r.nombres.fuenteTxt || 'del boceto') + '.'));
+    }
     const cols = p.engraved ? 'Grabado: sin tinta, en el tono del material'
       : p.fullColor ? 'Full color'
       : (p.printColors || []).map(c => [c.pant ? 'Pantone ' + c.pant : '', c.nom, (c.hex || '').toUpperCase()].filter(Boolean).join(' · ')).join('  |  ')
@@ -3340,6 +3559,10 @@ async function armarPaquete(reps, conOriginales){
     const medida = r.sinMedida ? 'SIN MEDIDA (escalar a la medida que se confirme)' : 'medida real';
     const curvas = r.curvas && r.curvas.estado === 'listo' ? r.curvas : null;
     const vectorizado = curvas && curvas.metodos.some(m => m.metodo === 'vectorizado');
+    if(r.nombres){ // un nombre distinto en cada unidad: el arte de cada una, la plancha, los SVG y la lista
+      await archivosNombres(r, curvas, dir, archivos, medida);
+      if(curvas){ archivosOriginales(r, dir, archivos, conOriginales, curvas); carpetas.push({ r, nombreCarpeta, archivos }); continue; }
+    }
     if(curvas){
       const nomC = (r.negro ? 'Arte en curvas en negro' : 'Arte en curvas') + ' - ' + medida + '.pdf';
       dir.file(nomC, curvas.bytes);
@@ -3349,35 +3572,14 @@ async function armarPaquete(reps, conOriginales){
         + (vectorizado ? '. Las curvas vectorizadas automáticamente: revisar detalles finos contra el original' : '') });
     }
     const arte = await artePngTamanoReal(r.fuente.url, r.artW, r.artH, r.negro);
-    const nomArte = (r.negro ? 'Arte en negro' : 'Arte') + ' ' + (r.sinMedida ? '' : arte.dpi + 'dpi ') + '- ' + medida + '.png';
+    const nomArte = (r.nombres ? 'REFERENCIA con el nombre de muestra' : r.negro ? 'Arte en negro' : 'Arte') + ' ' + (r.sinMedida ? '' : arte.dpi + 'dpi ') + '- ' + medida + '.png';
     dir.file(nomArte, arte.bytes);
-    archivos.push({ nombre: nomArte, que: r.perfil.raster
+    archivos.push({ nombre: nomArte, que: r.nombres
+      ? 'NO IMPRIMIR: es el arte con el nombre de muestra («' + (r.nombres.lista[r.nombres.ver] || '') + '»). Los nombres en curvas no se pudieron armar: hay que componer cada uno con la lista'
+      : r.perfil.raster
       ? 'IMPRIMIR ESTE ARCHIVO: ' + (r.sinMedida ? 'falta confirmar la medida' : 'tamaño real (' + fmtCmTxt(r.artW) + ' × ' + fmtCmTxt(r.artH) + ' cm), ' + arte.dpi + ' dpi') + ', fondo transparente'
       : 'referencia en imagen' + (r.sinMedida ? '' : ' a tamaño real (' + arte.dpi + ' dpi)') + (curvas ? '' : r.hayVector ? '; para producir, usar el original en curvas' : '') });
-    if(conOriginales){
-      const usados = new Set();
-      const nombreUnico = base => { let n = base, i = 2; while(usados.has(n.toLowerCase())){ n = base.replace(/(\.[^.]*)?$/, m => ' (' + i + ')' + m); i++; } usados.add(n.toLowerCase()); return n; };
-      for(const lg of r.logos){
-        if(lg.rec && lg.rec.blob){
-          const n = nombreUnico('Original - ' + asciiNombre(lg.info.name, 90));
-          dir.file(n, lg.rec.blob);
-          const armado = lg.L.generado || (lg.L.texto ? 'texto' : null); // (las hojas de antes decían texto: true)
-          archivos.push({ nombre: n, que: armado
-            ? ({ texto: 'TEXTO EN CURVAS armado', forma: 'FORMA EN CURVAS armada', icono: 'ÍCONO EN CURVAS (Material Design Icons, licencia Apache 2.0) armado', qr: 'QR EN CURVAS armado' }[armado] || 'EN CURVAS, armado')
-              + ' en el boceteador (no lo mandó el cliente): va en negro y sin medida real, como referencia; para producir, el arte a medida de esta carpeta'
-            : lg.vector
-            ? 'EN CURVAS: archivo tal cual lo mandó el cliente' + (curvas ? ', como referencia' : ', usarlo escalado a ' + (r.sinMedida ? 'la medida que se confirme' : fmtCmTxt(r.artW) + ' × ' + fmtCmTxt(r.artH) + ' cm') + (r.logos.length > 1 ? ' (en el conjunto, ubicado como en el mockup)' : ''))
-            : 'archivo original del cliente (imagen, no está en curvas)' });
-        }
-        for(const a of lg.adjuntos){
-          const n = nombreUnico('Original - ' + asciiNombre(a.x.name, 90));
-          dir.file(n, a.rec.blob);
-          archivos.push({ nombre: n, que: (lg.L.generado === 'texto' || lg.L.texto) && /\.(ttf|otf|woff)$/i.test(a.x.name || '')
-            ? 'tipografía del cliente que usa el texto: NO hace falta para producir (el texto ya va en curvas); su uso depende de la licencia del cliente'
-            : 'archivo original que mandó el cliente (adjuntado por el vendedor)' });
-        }
-      }
-    }
+    archivosOriginales(r, dir, archivos, conOriginales, curvas);
     carpetas.push({ r, nombreCarpeta, archivos });
   }
   zip.file('LEEME - Ficha tecnica.pdf', await leemePdf(carpetas, generado));
@@ -3389,6 +3591,64 @@ async function armarPaquete(reps, conOriginales){
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   reps.forEach(r => { if(r.fuente && r.fuente.revocar) URL.revokeObjectURL(r.fuente.url); });
   return { nombre, peso: blob.size };
+}
+/* los archivos de los nombres (un nombre distinto en cada unidad). Sin las curvas va solo la lista */
+async function archivosNombres(r, curvas, dir, archivos, medida){
+  const N = r.nombres, nc = curvas && curvas.nombres, n = N.lista.length, alin = NOMBRES_ALIN[N.alin] || 'centrados';
+  if(nc){
+    const nomU = 'Nombres - una pagina por unidad - ' + medida + '.pdf';
+    dir.file(nomU, curvas.bytes);
+    archivos.push({ nombre: nomU, que: 'PRODUCIR CON ESTE ARCHIVO: PDF vectorial ' + (r.sinMedida ? 'a un tamaño de referencia' : 'a medida real') + ', ' + n + ' páginas, una por unidad, en el orden de la lista (la página 1 es el nombre 001). '
+      + 'Todas miden lo mismo (' + fmtCmTxt(nc.pagW) + ' × ' + fmtCmTxt(nc.pagH) + ' cm' + (curvas.metodos.filter(Boolean).length > 1 ? ', con el logo en el mismo lugar' : '') + ') y los nombres van ' + alin + ': se imprimen todas en la misma posición' });
+    const nomP = 'Nombres - plancha de ' + PLANCHA_ANCHO_CM + ' cm - ' + medida + '.pdf';
+    dir.file(nomP, nc.plancha);
+    const hp = nc.hojasPlancha;
+    archivos.push({ nombre: nomP, que: 'los ' + n + ' nombres solos (sin el logo), a medida real, en el orden de la lista y separados ' + String(PLANCHA_SEP_CM).replace('.', ',') + ' cm: '
+      + (hp.length === 1 ? 'una hoja de ' + fmtCmTxt(hp[0].w) + ' × ' + fmtCmTxt(hp[0].h) + ' cm' : hp.length + ' hojas de hasta ' + PLANCHA_ANCHO_CM + ' × ' + PLANCHA_ALTO_CM + ' cm') + ' (para DTF, vinilo o transfer)' });
+    const sub = dir.folder('Nombres en SVG'), dig = String(n).length, usados = new Set();
+    nc.svgs.forEach((svg, i) => {
+      if(!svg) return;
+      let base = String(i + 1).padStart(dig, '0') + ' - ' + (asciiNombre(N.lista[i], 60) || 'nombre');
+      while(usados.has(base.toLowerCase())) base += '_';
+      usados.add(base.toLowerCase());
+      sub.file(base + '.svg', svg);
+    });
+    archivos.push({ nombre: 'Nombres en SVG/', que: 'un SVG por nombre, a medida real (para plotter de corte o láser). Todos tienen el mismo lienzo: superpuestos quedan ' + alin });
+  }
+  const { filas } = modeloNombres(N);
+  const t = nc ? nc.tams : [];
+  dir.file('Lista de nombres.csv', csvNombres([['N°', 'Nombre', 'Ancho (cm)', 'Alto (cm)', 'Nota']].concat(filas.map((f, i) => [
+    i + 1, f.t, t[i] ? fmtCmCorto(t[i].w) : '', t[i] ? fmtCmCorto(t[i].h) : '', f.notas.map(x => x.txt.replace('⚠ ', '')).join(', ')]))));
+  archivos.push({ nombre: 'Lista de nombres.csv', que: 'la lista para controlar (se abre con Excel): número, nombre tal cual se imprime y su medida' });
+}
+/* los archivos que mandó el cliente (y los textos y formas armados en el boceteador) */
+function archivosOriginales(r, dir, archivos, conOriginales, curvas){
+  if(conOriginales){
+    const usados = new Set();
+    const nombreUnico = base => { let n = base, i = 2; while(usados.has(n.toLowerCase())){ n = base.replace(/(\.[^.]*)?$/, m => ' (' + i + ')' + m); i++; } usados.add(n.toLowerCase()); return n; };
+    for(const lg of r.logos){
+      if(lg.rec && lg.rec.blob){
+        const n = nombreUnico('Original - ' + asciiNombre(lg.info.name, 90));
+        dir.file(n, lg.rec.blob);
+        const armado = lg.L.generado || (lg.L.texto ? 'texto' : null); // (las hojas de antes decían texto: true)
+        archivos.push({ nombre: n, que: r.nombres && lg.L.nombres === r.nombres
+          ? 'el NOMBRE DE MUESTRA en curvas («' + (r.nombres.lista[r.nombres.ver] || '') + '»), armado en el boceteador: va en negro y solo como referencia; cada nombre está en los archivos de los nombres'
+          : armado
+          ? ({ texto: 'TEXTO EN CURVAS armado', forma: 'FORMA EN CURVAS armada', icono: 'ÍCONO EN CURVAS (Material Design Icons, licencia Apache 2.0) armado', qr: 'QR EN CURVAS armado' }[armado] || 'EN CURVAS, armado')
+            + ' en el boceteador (no lo mandó el cliente): va en negro y sin medida real, como referencia; para producir, el arte a medida de esta carpeta'
+          : lg.vector
+          ? 'EN CURVAS: archivo tal cual lo mandó el cliente' + (curvas ? ', como referencia' : ', usarlo escalado a ' + (r.sinMedida ? 'la medida que se confirme' : fmtCmTxt(r.artW) + ' × ' + fmtCmTxt(r.artH) + ' cm') + (r.logos.length > 1 ? ' (en el conjunto, ubicado como en el mockup)' : ''))
+          : 'archivo original del cliente (imagen, no está en curvas)' });
+      }
+      for(const a of lg.adjuntos){
+        const n = nombreUnico('Original - ' + asciiNombre(a.x.name, 90));
+        dir.file(n, a.rec.blob);
+        archivos.push({ nombre: n, que: (lg.L.generado === 'texto' || lg.L.texto) && /\.(ttf|otf|woff)$/i.test(a.x.name || '')
+          ? 'tipografía del cliente que usa el texto: NO hace falta para producir (el texto ya va en curvas); su uso depende de la licencia del cliente'
+          : 'archivo original que mandó el cliente (adjuntado por el vendedor)' });
+      }
+    }
+  }
 }
 
 /* ---- la ventana del paquete ---- */
@@ -3411,7 +3671,7 @@ function paqSync(){
     : incompleto ? '⚠ Listo para armar, marcado como INCOMPLETO: el taller va a ver qué falta definir.'
     : '✓ Todo listo para armar el paquete.';
 }
-const METODO_TXT = { original: 'con sus curvas originales', repintado: 'con sus curvas originales, a una tinta', vectorizado: 'vectorizado automáticamente' };
+const METODO_TXT = { original: 'con sus curvas originales', repintado: 'con sus curvas originales, a una tinta', vectorizado: 'vectorizado automáticamente', nombres: 'en curvas, uno distinto en cada página' };
 function paqRender(){
   const box = $('paqHojas'); box.innerHTML = '';
   let pesoOrig = 0;
@@ -3445,15 +3705,20 @@ function paqRender(){
           k.appendChild(b);
         }
         const t = document.createElement('div'); t.className = 'paqCurvasTxt';
-        const tit = document.createElement('b'); tit.textContent = 'Arte en curvas (PDF a medida real)'; t.appendChild(tit);
+        const tit = document.createElement('b'); tit.textContent = r.nombres ? 'Nombres: una página por unidad (PDF a medida real)' : 'Arte en curvas (PDF a medida real)'; t.appendChild(tit);
         const txt = cv.estado === 'armando' ? 'Se arma con las curvas del cliente cuando las hay; las imágenes se vectorizan.'
           : cv.estado === 'error' ? 'No se pudo generar (' + cv.error + '): van el PNG a tamaño real y los originales.'
-          : cv.metodos.map(m => '«' + m.nom + '» ' + METODO_TXT[m.metodo] + (m.tinta ? ' (' + m.tinta + ')' : '')).join(' · ') + '. Tocá la imagen para verlo en grande.';
+          : cv.metodos.filter(Boolean).map(m => '«' + m.nom + '» ' + METODO_TXT[m.metodo] + (m.tinta ? ' (' + m.tinta + ')' : '')).join(' · ')
+            + (cv.nombres ? '. ' + cv.nombres.n + ' páginas de ' + fmtCmTxt(cv.nombres.pagW) + ' × ' + fmtCmTxt(cv.nombres.pagH) + ' cm; la vista previa es la primera' : '') + '. Tocá la imagen para verlo en grande.';
         const sp = document.createElement('span'); sp.textContent = txt; t.appendChild(sp);
         k.appendChild(t); d.appendChild(k);
       }
-      const va = ['Mockup', (r.negro ? 'arte en negro' : 'arte') + ' a tamaño real (PNG 300 dpi)'];
-      if(r.conCurvas) va.push('arte en curvas (PDF)');
+      const va = ['Mockup'];
+      if(r.nombres) va.push('los nombres en PDF (una página por unidad)', 'la plancha con todos los nombres (48 cm)', 'un SVG por nombre', 'la lista en CSV');
+      else {
+        va.push((r.negro ? 'arte en negro' : 'arte') + ' a tamaño real (PNG 300 dpi)');
+        if(r.conCurvas) va.push('arte en curvas (PDF)');
+      }
       r.logos.forEach(lg => {
         if(lg.rec) { va.push('original "' + lg.nom + '"' + (lg.vector ? ' (en curvas)' : '')); pesoOrig += lg.info.size || 0; }
         lg.adjuntos.forEach(a => { va.push('adjunto "' + a.x.name + '"'); pesoOrig += a.x.size || 0; });
@@ -3476,13 +3741,17 @@ async function paqCurvas(reps){
       const c = await arteEnCurvas(r);
       c.preview = await vistaPreviaPdf(c.bytes);
       r.curvas = { estado: 'listo', ...c };
+      const avisar = (id, txt) => { if(!r.avisos.some(a => a.id === id)) r.avisos.push({ id, txt }); };
+      if(c.nombres && c.nombres.sinUnir) avisar('h' + r.n + '-nombres-unir', 'En algunos nombres las letras se tocan y no se pudieron unir en un solo contorno: en vinilo, láser o bordado hay que soldarlas antes de producir.');
+      if(c.nombres && c.nombres.vacios) avisar('h' + r.n + '-nombres-vacios', (c.nombres.vacios === 1 ? 'Un nombre no tiene' : c.nombres.vacios + ' nombres no tienen') + ' ninguna letra que la tipografía pueda dibujar: esas unidades salen sin nombre. Revisá la lista en el boceteador.');
       // si las curvas del cliente no se pudieron usar, se avisa como cualquier vectorizado
-      c.metodos.filter(m => m.fallo && !r.perfil.raster).forEach(m => {
+      c.metodos.filter(m => m && m.fallo && !r.perfil.raster).forEach(m => {
         const id = 'h' + r.n + '-vect-' + m.nom;
         if(!r.avisos.some(a => a.id === id)) r.avisos.push({ id, txt: '"' + m.nom + '": no se pudieron leer sus curvas y se vectorizó automáticamente. Mirá la vista previa; si algo no está bien, el taller tiene el original en la carpeta.' });
       });
     }catch(e){
       r.curvas = { estado: 'error', error: e && e.message === 'cdn' ? 'sin conexión para descargar la herramienta' : (e && e.message) || String(e) };
+      if(r.nombres) r.avisos.push({ id: 'h' + r.n + '-nombres-curvas', txt: 'Los nombres no se pudieron pasar a curvas (' + r.curvas.error + '): el paquete va con la lista y el arte de muestra, y el taller tendría que componer cada nombre. Mejor probá de nuevo.' });
     }
     if(paqReps !== reps) return; // se cerró la ventana
     paqRender();
@@ -4103,6 +4372,13 @@ async function corelSheet(doc, p, num, total){
     text(ht, R - hw/2, 110, { size: 9, bold: true, color: [255,255,255], align: 'center', ls: 1 });
     if(F('f_posicion')) text(F('f_posicion'), R, 130, { size: fit(F('f_posicion'), W / 2, 20, { font: 'display' }), font: 'display', color: NAVY, align: 'right' });
   }
+  const NN = nombresDeHoja(p);
+  if(NN){ // un nombre por unidad: lo dice arriba (al lado de la hoja) y la lista va en las hojas que siguen
+    const nt = NN.lista.length + ' NOMBRES · VER LISTA', nw = tW(nt, 9, true, 1) + 26;
+    const nx = R - nw - (total > 1 ? tW(`HOJA ${num}/${total}`, 9, true, 1) + 26 + 8 : 0);
+    rrect(nx, 104, nw, 20, 10, [241,251,228], [197,237,147], 1);
+    text(nt, nx + nw/2, 110, { size: 9, bold: true, color: [43,90,11], align: 'center', ls: 1 });
+  }
 
   /* ---- meta strip ---- */
   let y = 160;
@@ -4265,6 +4541,76 @@ async function corelSheet(doc, p, num, total){
     fx = R - 2*r - 8;
   }
   text('Formas Publicitarias', fx, fy + 10, { size: 10, color: GRAY, align: 'right' });
+
+  /* ---- la lista de nombres, en hojas aparte (las mismas que la ficha HTML) ---- */
+  if(NN){
+    const { filas, hojas, dig } = modeloNombres(NN), letra = letraDeHoja(p), alin = NOMBRES_ALIN[NN.alin] || 'centrados';
+    const NOTA = { ver: NAVY, falta: [176,58,46], repetido: [138,75,0] }, VERDE = [43,90,11];
+    const caja = (y, cols) => {
+      rrect(L, y, W, 60, 14, null, BORDER, 1);
+      const tot = cols.reduce((s2, c) => s2 + c[2], 0);
+      let cx = L;
+      cols.forEach(([k, v, f], i) => {
+        const w = W * f / tot, val = v || '—';
+        if(i){ doc.setDrawColor(...BORDER); doc.setLineWidth(X(1)); doc.line(X(cx), X(y), X(cx), X(y + 60)); }
+        text(k, cx + 14, y + 12, { size: 9, bold: true, color: GRAY, ls: 1 });
+        text(val, cx + 14, y + 30, { size: fit(val, w - 28, 13.5, { font: 'semi' }, 8), font: 'semi', color: INK });
+        cx += w;
+      });
+    };
+    const colW = (W - 28) / 2, numW = dig * 8 + 6, nameW = colW - numW - 10 - 10 - 44;
+    hojas.forEach((cols, h) => {
+      doc.addPage();
+      text('BOCETO DE PRODUCCIÓN · HOJA ' + num + (F('f_posicion') ? ' · ' + F('f_posicion').toUpperCase() : ''), L, 48, { size: 10, bold: true, color: GREEN, ls: 2 });
+      const tit = 'Nombres a personalizar', ts = h ? 24 : 30;
+      text(tit, L, 64, { size: ts, font: 'display', color: NAVY });
+      if(hojas.length > 1) text((h + 1) + '/' + hojas.length, L + tW(tit, ts, { font: 'display' }) + 8, 64 + ts * 0.36, { size: ts * 0.6, font: 'display', color: GRAY });
+      const pdvSize = fit(pdv, 160, 18, { font: 'display' });
+      const bw = Math.max(tW(pdv, pdvSize, { font: 'display' }), tW('NÚMERO DE PDV', 8.5, true, 1) + 10) + 34;
+      rrect(R - bw, 46, bw, 48, 12, ACC);
+      text('NÚMERO DE PDV', R - bw/2, 54, { size: 8.5, bold: true, color: NAVY, align: 'center', ls: 1 });
+      text(pdv, R - bw/2, 67, { size: pdvSize, font: 'display', color: NAVY, align: 'center' });
+      let y = 112;
+      if(!h){
+        y = 122;
+        caja(y, [['CLIENTE', $('f_cliente').value, 1.2], ['PRODUCTO', $('f_producto').value.split('\n')[0], 1.4], ['UNIDADES', String(NN.lista.length), 0.7]]);
+        y += 70;
+        caja(y, [['TIPOGRAFÍA', NN.fuenteTxt, 1.25], ['LETRA', letra, 1.25], ['ALINEACIÓN', alin, 1], ['CÓMO SE ESCRIBEN', CAJA_NOMBRES[NN.caja] || 'Tal cual', 1]]);
+        y += 74;
+        const aviso = 'Revisá cómo está escrito cada nombre: se imprime tal cual figura en esta lista (mayúsculas, tildes y espacios incluidos). Todos van con la misma letra, ' + alin + ' en el mismo lugar; en el boceto se ve «' + (NN.lista[NN.ver] || '') + '» como ejemplo.';
+        const lin = wrap(aviso, W - 32, 12, { font: 'body' }), bh = 22 + lin.length * 12 * 1.45;
+        rrect(L, y, W, bh, 14, [241,251,228], [197,237,147], 1);
+        text(aviso, L + 16, y + 11, { size: 12, color: VERDE, maxW: W - 32, lh: 12 * 1.45 });
+        y += bh + 16;
+      }
+      cols.forEach(([a, b], c) => {
+        const x0 = L + c * (colW + 28);
+        let yy = y;
+        for(let i = a; i < b; i++){
+          const r = filas[i], lin = wrap(r.t, nameW, 13, { font: 'semi' });
+          text(String(i + 1).padStart(dig, '0'), x0, yy + 7, { size: 11, bold: true, color: GRAY });
+          text(lin.join('\n'), x0 + numW + 10, yy + 5, { size: 13, font: 'semi', color: INK, lh: 19 });
+          if(r.w) text(fmtCmCorto(r.w) + ' cm', x0 + colW, yy + 7, { size: 11, color: GRAY, align: 'right' });
+          // las notas, a continuación del nombre (o abajo, si no entran)
+          const notas = r.notas.map(n => ({ n, t: n.txt.replace('⚠ ', '! '), w: 0 }));
+          notas.forEach(o => { o.w = tW(o.t, 10, true); });
+          let nl = lin.length;
+          if(notas.length){
+            const fin = tW(lin[lin.length - 1], 13, { font: 'semi' }), total2 = notas.reduce((s2, o) => s2 + o.w + 6, 0);
+            let nx = x0 + numW + 10 + fin + 6;
+            if(fin + 6 + total2 > nameW){ nx = x0 + numW + 10; nl++; }
+            notas.forEach(o => { text(o.t, nx, yy + 5 + (nl - 1) * 19 + 4, { size: 10, bold: true, color: NOTA[o.n.tipo] }); nx += o.w + 6; });
+          }
+          yy += 10 + nl * 19;
+          hline(x0, yy, x0 + colW, BORDER, 1);
+          yy += 1;
+        }
+      });
+      hline(L, fy, R, BORDER, 1);
+      text('DOCUMENTO INTERNO', L, fy + 10, { size: 9, bold: true, color: GREEN, ls: 1.5 });
+      text('Formas Publicitarias · Nombres ' + (cols[0][0] + 1) + ' a ' + cols[1][1] + ' de ' + NN.lista.length, R, fy + 10, { size: 10, color: GRAY, align: 'right' });
+    });
+  }
 }
 
 $('btn_corel').onclick = async () => {
@@ -4299,8 +4645,12 @@ function previewFitK(){
 }
 function rescale(){
   const k = previewFitK() * previewZoom;
+  // con un nombre por unidad, debajo de la hoja van las de la lista
+  const N = pages[cur] && nombresDeHoja(pages[cur]), extra = N ? modeloNombres(N).hojas.length : 0;
+  const alto = 1123 * (1 + extra) + 24 * extra;
+  $('preview').style.height = alto + 'px';
   $('sizer').style.width = (794*k) + 'px';
-  $('sizer').style.height = (1123*k) + 'px';
+  $('sizer').style.height = (alto*k) + 'px';
   $('scaler').style.transform = 'scale(' + k + ')';
   $('pvZoomLabel').textContent = Math.round(k*100) + '%';
   $('pvZoomFit').disabled = previewZoom === 1;
@@ -4961,6 +5311,9 @@ window.__applyBoceto = res => {
   if(res.medidaW || res.unidos) $('f_medida_w').value = res.medidaW || '';
   if(res.medidaH || res.unidos) $('f_medida_h').value = res.medidaH || '';
   if(res.tecnica) $('f_tecnica').value = res.tecnica;
+  // un nombre por unidad: si la ficha no tenía la cantidad, son los nombres
+  let cantDeNombres = false;
+  if(res.nombres > 0 && !$('f_cantidad').value.trim()){ $('f_cantidad').value = String(res.nombres); cantDeNombres = true; }
   /* rotativas (360°): el área real envuelve el producto y queda escrita para el taller */
   if(res.area && res.area.r360 && res.area.w > 0 && $('f_obslogo')){
     const ob = $('f_obslogo');
@@ -5051,10 +5404,198 @@ window.__applyBoceto = res => {
     note.hidden = false;
     clearTimeout(note._t); note._t = setTimeout(() => { note.hidden = true; }, 12000);
   }
+  if(cantDeNombres){
+    const note = $('hojasNote');
+    note.textContent = (note.hidden ? '' : note.textContent + ' ') + 'La cantidad del pedido quedó en ' + res.nombres + ': un nombre por unidad.';
+    note.hidden = false;
+    clearTimeout(note._t); note._t = setTimeout(() => { note.hidden = true; }, 12000);
+  }
   closeBocetoModal();
   syncToggles();
   render();
 };
+
+/* ---------- nombres por unidad ----------
+   Un texto que cambia en cada unidad del pedido (20 termos, cada uno con el nombre de su dueño). La lista vive en
+   el texto (gen.nombres = { lista, caja, ver, fijo }) y en el boceto se ve uno: por defecto el más largo, que es el
+   que tiene que entrar. Todos van a la misma altura de letra, alineados en el mismo punto y sobre la misma línea de
+   base. Lo de acá no toca la página: lo prueba test_nombres.mjs */
+const NOMBRES_MAX = 1000;
+const NOMBRES_CAJA = [['tal', 'Como está escrito'], ['mayus', 'MAYÚSCULAS'], ['propio', 'Nombre Propio']];
+const PLANCHA_ANCHO_CM = 48;  // la plancha de nombres (DTF, vinilo, sublimación): entra en un rollo de 50 cm
+const PLANCHA_ALTO_CM = 100;  // y en hojas de hasta 1 m: el resto sigue en la página siguiente
+const PLANCHA_SEP_CM = 0.5;   // aire entre un nombre y el otro, para cortarlos
+// la misma persona escrita de dos maneras («Juan Pérez» y «juan perez»)
+const claveNombre = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036F]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+/* lo pegado (de Excel, de un mail, de WhatsApp), un nombre por renglón: sin renglones vacíos, sin los números o
+   viñetas de una lista («1. Juan», «• Juan»), sin el encabezado de la planilla («Nombre y apellido»), con las
+   columnas de Excel (nombre ⇥ apellido) en un solo renglón y sin caracteres invisibles. Los repetidos se avisan
+   pero quedan: puede haber dos Juan */
+function listaDeNombres(texto){
+  const renglones = String(texto || '').normalize('NFC').replace(/\r\n?|[\u2028\u2029]/g, '\n').split('\n');
+  let nombres = [], vacios = 0, numerados = 0, encabezado = '', sobran = 0;
+  for(const r0 of renglones){
+    let r = r0.replace(/[\t\v\f\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
+      .replace(/[\u0000-\u0008\u000E-\u001F\u007F-\u009F\u200B-\u200D\u2060\uFEFF]/g, '')
+      .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '')
+      .replace(/ {2,}/g, ' ').trim();
+    if(!r){ vacios++; continue; }
+    const sin = r.replace(/^(?:\d{1,4}\s*[.)\-–:]\s*|[•·▪◦●○■□➤►*\-–—]\s+)/, '').trim();
+    if(sin && sin !== r){ r = sin; numerados++; }
+    nombres.push(r);
+  }
+  if(nombres.length > 1 && /^(nombres?|apellidos?|nombres? y apellidos?|apellidos? y nombres?|apellido, nombre|names?|full name)$/i.test(claveNombre(nombres[0]))){
+    encabezado = nombres.shift();
+  }
+  if(nombres.length > NOMBRES_MAX){ sobran = nombres.length - NOMBRES_MAX; nombres = nombres.slice(0, NOMBRES_MAX); }
+  const veces = new Map();
+  nombres.forEach(n => { const k = claveNombre(n); veces.set(k, (veces.get(k) || { n, c: 0 })); veces.get(k).c++; });
+  const repetidos = [...veces.values()].filter(v => v.c > 1).map(v => [v.n, v.c]);
+  return { nombres, vacios, numerados, encabezado, repetidos, sobran };
+}
+/* cómo se escriben: tal cual, en MAYÚSCULAS o como Nombre Propio («MARÍA DE LOS ÁNGELES» → «María de los
+   Ángeles»; «o'brien» → «O'Brien»; «jean-pierre» → «Jean-Pierre») */
+const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'da', 'das', 'do', 'dos', 'di', 'van', 'von', 'der']);
+function formatoNombre(s, caja){
+  s = String(s || '');
+  if(caja === 'mayus') return s.toLocaleUpperCase('es-AR');
+  if(caja !== 'propio') return s;
+  return s.toLocaleLowerCase('es-AR').split(' ').map((w, i) => i && PARTICULAS.has(w) ? w
+    : w.replace(/(^|[-'’.])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('es-AR'))).join(' ');
+}
+/* los nombres como van a salir, en el orden de la lista */
+const nombresDe = g => g && g.nombres && Array.isArray(g.nombres.lista) ? g.nombres.lista.map(n => formatoNombre(n, g.nombres.caja)) : [];
+/* el más ancho (el que tiene que entrar): med es la tinta de cada nombre ({x1, y1, x2, y2}, o null si no dibuja nada) */
+function masLargo(med){
+  let k = -1, w = -Infinity;
+  (med || []).forEach((m, i) => { if(m && m.x2 - m.x1 > w){ w = m.x2 - m.x1; k = i; } });
+  return k;
+}
+/* dónde cae cada nombre respecto del que se ve (ver): todos con la misma letra, en las coordenadas del SVG del texto
+   (que comparten la línea de base: cada nombre se arma desde x = 0 sobre la misma base). Alineados como el texto:
+   al centro, a la izquierda o a la derecha del que se ve. Devuelve la caja de cada uno, corrida (dx), y la de todos */
+function cajasNombres(med, ver, alin){
+  const V = med && med[ver];
+  if(!V) return null;
+  const cajas = med.map(m => {
+    if(!m) return null;
+    const dx = alin === 'left' ? V.x1 - m.x1 : alin === 'right' ? V.x2 - m.x2 : (V.x1 + V.x2) / 2 - (m.x1 + m.x2) / 2;
+    return { x1: m.x1 + dx, y1: m.y1, x2: m.x2 + dx, y2: m.y2, dx };
+  });
+  const ok = cajas.filter(Boolean);
+  const todo = { x1: Math.min(...ok.map(c => c.x1)), y1: Math.min(...ok.map(c => c.y1)), x2: Math.max(...ok.map(c => c.x2)), y2: Math.max(...ok.map(c => c.y2)) };
+  return { cajas, todo, ver: { x1: V.x1, y1: V.y1, x2: V.x2, y2: V.y2 } };
+}
+/* la plancha: cada nombre (su ancho y alto, en cm) en renglones, en el orden de la lista (de izquierda a derecha y
+   de arriba abajo), con aire entre uno y otro. Si no entra en una hoja, sigue en la siguiente */
+function planchaNombres(tams, anchoMax, altoMax, sep){
+  const pos = [], hojas = [];
+  let x = 0, y = 0, alto = 0, hoja = 0, ancho = 0;
+  const cerrar = () => { hojas[hoja] = { w: ancho, h: y + alto }; };
+  tams.forEach(t => {
+    if(!t){ pos.push(null); return; }
+    if(x > 0 && x + t.w > anchoMax){ // renglón nuevo: en esta hoja, o en la siguiente si a lo alto no entra
+      if(y + alto + sep + t.h > altoMax){ cerrar(); hoja++; y = 0; ancho = 0; }
+      else y += alto + sep;
+      x = 0; alto = 0;
+    }
+    pos.push({ x, y, hoja });
+    ancho = Math.max(ancho, x + t.w); alto = Math.max(alto, t.h);
+    x += t.w + sep;
+  });
+  cerrar();
+  return { pos, hojas };
+}
+/* un trazado SVG (el de un texto en curvas: M L H V C S Q T Z, absolutos o relativos, como los escribe paper.js al
+   unir letras) a operadores de PDF, pasando cada punto por af (de las coordenadas del SVG a puntos del PDF). Las Q
+   van como C (en PDF no hay cuadráticas). Un texto no tiene arcos: si llegara uno, va como recta */
+function trazadoAPdf(d, af){
+  const tok = String(d || '').match(/[MmLlHhVvCcSsQqTtZzAa]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) || [];
+  const P = (x, y) => +(af[0]*x + af[2]*y + af[4]).toFixed(3) + ' ' + +(af[1]*x + af[3]*y + af[5]).toFixed(3);
+  const out = [];
+  let i = 0, cmd = '', x = 0, y = 0, sx = 0, sy = 0, c2x = 0, c2y = 0, qx = 0, qy = 0, prev = '';
+  const num = () => +tok[i++];
+  const esCmd = t => /^[a-z]$/i.test(t || '');
+  const hay = k => { for(let j = 0; j < k; j++) if(i + j >= tok.length || esCmd(tok[i + j])) return false; return true; };
+  while(i < tok.length){
+    if(esCmd(tok[i])) cmd = tok[i++];
+    else if(!cmd){ i++; continue; }
+    const rel = cmd !== cmd.toUpperCase(), C = cmd.toUpperCase(), ox = rel ? x : 0, oy = rel ? y : 0;
+    if(C === 'Z'){ out.push('h'); x = sx; y = sy; prev = 'Z'; cmd = ''; continue; }
+    const n = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7 }[C];
+    if(!n || !hay(n)){ if(esCmd(tok[i])) cmd = ''; else i++; continue; } // incompleto: se saltea
+    if(C === 'M'){ x = ox + num(); y = oy + num(); sx = x; sy = y; out.push(P(x, y) + ' m'); cmd = rel ? 'l' : 'L'; }
+    else if(C === 'L'){ x = ox + num(); y = oy + num(); out.push(P(x, y) + ' l'); }
+    else if(C === 'H'){ x = ox + num(); out.push(P(x, y) + ' l'); }
+    else if(C === 'V'){ y = oy + num(); out.push(P(x, y) + ' l'); }
+    else if(C === 'A'){ i += 5; x = ox + num(); y = oy + num(); out.push(P(x, y) + ' l'); }
+    else if(C === 'C' || C === 'S'){
+      let a, b;
+      if(C === 'C'){ a = ox + num(); b = oy + num(); }
+      else if(prev === 'C' || prev === 'S'){ a = 2*x - c2x; b = 2*y - c2y; } else { a = x; b = y; }
+      c2x = ox + num(); c2y = oy + num();
+      const ex = ox + num(), ey = oy + num();
+      out.push(P(a, b) + ' ' + P(c2x, c2y) + ' ' + P(ex, ey) + ' c');
+      x = ex; y = ey;
+    }
+    else if(C === 'Q' || C === 'T'){
+      if(C === 'Q'){ qx = ox + num(); qy = oy + num(); }
+      else if(prev === 'Q' || prev === 'T'){ qx = 2*x - qx; qy = 2*y - qy; } else { qx = x; qy = y; }
+      const ex = ox + num(), ey = oy + num();
+      out.push(P(x + 2/3*(qx - x), y + 2/3*(qy - y)) + ' ' + P(ex + 2/3*(qx - ex), ey + 2/3*(qy - ey)) + ' ' + P(ex, ey) + ' c');
+      x = ex; y = ey;
+    }
+    prev = C;
+  }
+  return out.join('\n');
+}
+/* un nombre suelto, a tamaño real (en mm), para importar en el programa de la láser o del plotter: todos del mismo
+   tamaño (el de todos los nombres juntos), cada uno en su lugar, así se alinean una sola vez */
+function svgNombre(d, caja, todo, mmPorU, titulo){
+  const r = v => +v.toFixed(3);
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const w = todo.x2 - todo.x1, h = todo.y2 - todo.y1;
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + r(w * mmPorU) + 'mm" height="' + r(h * mmPorU) + 'mm" viewBox="'
+    + [todo.x1 - caja.dx, todo.y1, w, h].map(r).join(' ') + '"><title>' + esc(titulo) + '</title><path fill="#000000" d="' + esc(d) + '"/></svg>';
+}
+/* la lista para el taller y para Excel (que en castellano separa con «;»): cada unidad con su número. Un nombre
+   que empieza con =, +, - o @ Excel lo tomaría como fórmula: va con un apóstrofo adelante */
+function csvNombres(filas){
+  const celda = v => { let s = String(v == null ? '' : v); if(/^[=+\-@]/.test(s)) s = "'" + s; return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  return '\uFEFF' + filas.map(f => f.map(celda).join(';')).join('\r\n') + '\r\n';
+}
+/* la lista de nombres en hojas A4: van de corrido en dos columnas (se llena la primera y sigue la segunda; en la última
+   hoja se reparten parejo) y en la primera hoja entra menos, porque lleva los datos del pedido. El alto de cada renglón
+   se estima por el largo del nombre: los largos ocupan dos líneas. Medidas en px de la hoja (794 × 1123).
+   Devuelve, por hoja, las dos columnas como [desde, hasta) */
+const NOMBRES_ALTO1 = 650, NOMBRES_ALTO = 890, NOMBRES_COL = 236;
+// el ancho aproximado de un texto en la letra de la lista (13 px): las mayúsculas son más anchas que las minúsculas
+const anchoTexto = t => { let w = 0; for(const c of String(t)) w += /\s/.test(c) ? 3.6 : c !== c.toLowerCase() ? 9.4 : /[iljtfr.,'’\-]/.test(c) ? 4.4 : 7.4; return w; };
+const altoFilaNombre = (t, extra) => 11 + 19 * Math.max(1, Math.ceil((anchoTexto(t) + (extra || 0)) / NOMBRES_COL));
+function hojasDeNombres(altos){
+  const hojas = [];
+  let i = 0;
+  while(i < altos.length){
+    const tope = hojas.length ? NOMBRES_ALTO : NOMBRES_ALTO1, cols = [];
+    let resto = 0;
+    for(let k = i; k < altos.length; k++) resto += altos[k];
+    for(let c = 0; c < 2; c++){
+      const meta = c === 0 && resto <= 2 * tope ? Math.min(tope, Math.ceil(resto / 2)) : tope, a = i;
+      let h = 0;
+      // la primera columna se lleva el del medio cuando son impares
+      while(i < altos.length && (i === a || (h + altos[i] <= tope && h + altos[i] / 2 <= meta))){ h += altos[i]; i++; }
+      cols.push([a, i]);
+    }
+    hojas.push(cols);
+  }
+  return hojas;
+}
+/* la cantidad del pedido escrita en la ficha («20», «20 u.», «1.000 unidades»); 0 si no hay un número */
+function cantidadDe(txt){
+  const m = String(txt || '').match(/\d{1,3}(?:\.\d{3})+(?!\d)|\d+/);
+  return m ? parseInt(m[0].replace(/\./g, ''), 10) : 0;
+}
+/* fin de los nombres por unidad */
 
 /* ============ Boceteador (editor del modal) ============ */
 (function(){
@@ -6568,20 +7109,29 @@ function avisoExcedeArea(){
   const lim = limiteDe(tec, f && f.areas && f.areas.find(a => a.n === state.areaNombre));
   const pasa = (v, max) => max && v > max*1.02 + 0.05;
   for(const l of state.logos){
-    const m = medidaWH(l);
+    let m = medidaWH(l);
     if(!m) continue;
+    /* un nombre por unidad: lo que tiene que entrar son todos juntos (el más largo, y las letras que bajan o suben
+       de cualquiera), alineados como van a ir */
+    const C = esNombres(l) ? l.nomCajas : null;
+    let ox = 0, oy = 0;
+    if(C){
+      const kx = l.w*FW / (C.ver.x2 - C.ver.x1), ky = l.h*FH / (C.ver.y2 - C.ver.y1);
+      ox = ((C.todo.x1 + C.todo.x2) - (C.ver.x1 + C.ver.x2)) / 2 * kx; oy = ((C.todo.y1 + C.todo.y2) - (C.ver.y1 + C.ver.y2)) / 2 * ky;
+      m = { w: m.w * (C.todo.x2 - C.todo.x1) / (C.ver.x2 - C.ver.x1), h: m.h * (C.todo.y2 - C.todo.y1) / (C.ver.y2 - C.ver.y1) };
+    }
     const r = (l.rot || 0) * Math.PI/180, c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r));
     const w = m.w*c + m.h*s, h = m.w*s + m.h*c; // lo que ocupa, girado
-    const quien = esGenerado(l) ? queEs(l).el.replace(/^./, c => c.toUpperCase()) + (state.logos.length > 1 ? ' «' + apodo(l) + '»' : '')
+    const quien = C ? 'Los nombres (con el más largo)' : esGenerado(l) ? queEs(l).el.replace(/^./, c => c.toUpperCase()) + (state.logos.length > 1 ? ' «' + apodo(l) + '»' : '')
       : state.logos.length > 1 ? '«' + (l.name || 'logo') + '»' : 'El logo';
-    const lo = l.tipo === 'forma' ? 'la' : 'lo';
+    const lo = C ? 'los' : l.tipo === 'forma' ? 'la' : 'lo', mide = C ? ' ocupan ' : ' mide ';
     if(lim && (pasa(w, lim.w) || pasa(h, lim.h)))
-      return quien + ' mide ' + fmtPair(w, h) + ' y ' + tec + ' imprime hasta ' + textoLimite(lim) + ' (según ' + lim.de + '): achica' + lo + ' o elegí otra técnica.';
+      return quien + mide + fmtPair(w, h) + ' y ' + tec + ' imprime hasta ' + textoLimite(lim) + ' (según ' + lim.de + '): achica' + lo + ' o elegí otra técnica.';
     if(pasa(w, zw) || pasa(h, zh))
-      return quien + ' mide ' + fmtPair(w, h) + ' y el área de impresión' + (tec ? ' de ' + tec : '') + ' es de ' + fmtPair(zw, zh) + ': achica' + lo + ', o elegí otra área o técnica.';
-    const cx = (l.x + l.w/2)*FW, cy = (l.y + l.h/2)*FH, mm = 0.1/k;
+      return quien + mide + fmtPair(w, h) + ' y el área de impresión' + (tec ? ' de ' + tec : '') + ' es de ' + fmtPair(zw, zh) + ': achica' + lo + ', o elegí otra área o técnica.';
+    const cx = (l.x + l.w/2)*FW + ox, cy = (l.y + l.h/2)*FH + oy, mm = 0.1/k;
     if(cx - w/k/2 < z.x*FW - mm || cx + w/k/2 > (z.x + z.w)*FW + mm || cy - h/k/2 < z.y*FH - mm || cy + h/k/2 > (z.y + z.h)*FH + mm)
-      return quien + ' se sale del área de impresión: lleva' + lo + ' adentro (con ⇔ y ⇕ se centra).';
+      return quien + (C ? ' se salen' : ' se sale') + ' del área de impresión: lleva' + lo + ' adentro (con ⇔ y ⇕ se centra).';
   }
   return '';
 }
@@ -8630,6 +9180,8 @@ const FUENTES = [
 const GRUPOS_FUENTE = [['cliente', 'Del cliente'], ['sans', 'Palo seco'], ['serif', 'Con serif'], ['display', 'Display'], ['script', 'Manuscritas'], ['mono', 'Máquina de escribir']];
 const PESO_NOMBRE = { 100: 'Finísima', 200: 'Extrafina', 300: 'Fina', 400: 'Normal', 500: 'Media', 600: 'Seminegrita', 700: 'Negrita', 800: 'Extranegrita', 900: 'Ultranegrita' };
 const TEXTO_NUEVO = { texto: 'Tu texto', fuente: 'montserrat', fuenteNom: 'Montserrat', peso: 700, alin: 'center', esp: 0, interl: 1.2 };
+// «＋ Nombres»: un texto con un nombre distinto en cada unidad; hasta que se pega la lista muestra esto
+const TEXTO_NOMBRES = { ...TEXTO_NUEVO, texto: 'Nombre Apellido', nombres: { lista: [], caja: 'tal', ver: 0, fijo: false } };
 const urlsFuente = (id, peso) => ['https://cdn.jsdelivr.net/npm/', 'https://unpkg.com/'].map(cdn =>
   cdn + '@fontsource/' + id + '@' + FONTSOURCE_V + '/files/' + id + '-latin-' + peso + '-normal.woff');
 const pesoCercano = (pesos, p) => pesos.reduce((a, b) => Math.abs(b - p) < Math.abs(a - p) ? b : a, pesos[0]);
@@ -8642,9 +9194,11 @@ const etiquetaFuente = g => {
   return (esFuenteCliente(g.fuente) && !g.variable) || (f && f[3].length === 1) ? g.fuenteNom : g.fuenteNom + ' ' + nombrePeso(g.peso);
 };
 const recorteTexto = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
-const nombreTexto = g => 'Texto «' + recorteTexto(g.texto, 28) + '»';
+// un texto con un nombre distinto en cada unidad se llama por cuántos son
+const cuantosNombres = g => g && g.nombres && Array.isArray(g.nombres.lista) ? g.nombres.lista.length : -1;
+const nombreTexto = g => cuantosNombres(g) >= 0 ? 'Nombres (' + cuantosNombres(g) + ')' : 'Texto «' + recorteTexto(g.texto, 28) + '»';
 // el archivo que va al taller: sin caracteres que rompan un zip o una carpeta
-const archivoTexto = g => ('Texto ' + recorteTexto(g.texto, 32) + ' - ' + etiquetaFuente(g))
+const archivoTexto = g => ((cuantosNombres(g) >= 0 ? 'Nombre de muestra ' : 'Texto ') + recorteTexto(g.texto, 32) + ' - ' + etiquetaFuente(g))
   .replace(/[\\/:*?"<>|«»…]+/g, ' ').replace(/\s+/g, ' ').trim() + '.svg';
 
 /* lo escrito, listo para dibujar: los acentos pegados a su letra (pegado desde una Mac o un PDF vienen
@@ -9681,11 +10235,12 @@ function tinteParaTexto(){
     return cnt && s / cnt < 100 ? 'white' : 'black';
   }catch(e){ return 'black'; } // foto de otro sitio sin permiso para leerla
 }
-async function agregarTexto(){
-  const b = $('addTextoBtn');
+async function agregarTexto(base){
+  const conNombres = !!(base && base.nombres), b = $(conNombres ? 'addNombresBtn' : 'addTextoBtn');
   if(frame.hidden || b.disabled) return;
-  const g = { ...TEXTO_NUEVO };
-  const t0 = b.textContent;
+  const g = { ...(base || TEXTO_NUEVO) };
+  if(conNombres) g.nombres = { ...base.nombres, lista: [] };
+  const t0 = b.innerHTML;
   b.disabled = true; b.textContent = '⏳ Armando el texto…';
   $('textoNote').hidden = true;
   try{
@@ -9694,16 +10249,17 @@ async function agregarTexto(){
     /* entra siempre como elemento nuevo, sin tocar pendingAdd: si mientras bajaba la tipografía se pidió un
        logo con «＋ Otro logo», ese logo también se agrega (no reemplaza al texto) */
     loadLogoSrc(r.url, nombreTexto(g), false, null, {
-      tipo: 'texto', gen: g, genOk: { ...g }, genSvg: r.svg, genBox: r.box, genCap: r.cap, genX: r.xAlto, genNum: r.num, faltan: r.faltan, encimados: r.encimados, tint: tinteParaTexto(),
+      tipo: 'texto', gen: g, genOk: { ...g }, genSvg: r.svg, genBox: r.box, genInk: r.ink, genCap: r.cap, genX: r.xAlto, genNum: r.num, faltan: r.faltan, encimados: r.encimados, tint: tinteParaTexto(),
       ink: r.ink, vb: r.vb,
-      listo: L => { fijarEscalaTexto(L); abrirPopBarra('texto', true); $('txtTexto').select(); },
+      listo: L => { fijarEscalaTexto(L); abrirPopBarra('texto', true); if(conNombres) $('txtNombres').focus(); else $('txtTexto').select(); },
     });
   }catch(e){
     $('textoNoteTxt').textContent = mensajeTexto(e);
     $('textoNote').hidden = false;
-  }finally{ b.disabled = false; b.textContent = t0; }
+  }finally{ b.disabled = false; b.innerHTML = t0; }
 }
-$('addTextoBtn').addEventListener('click', agregarTexto);
+$('addTextoBtn').addEventListener('click', () => agregarTexto());
+$('addNombresBtn').addEventListener('click', () => agregarTexto(TEXTO_NOMBRES));
 /* con un texto elegido, el recuadro de arriba del paso 3 abre su edición (no reemplaza el texto por un archivo) */
 $('logoTile').addEventListener('click', e => {
   const L = selLogo();
@@ -9733,8 +10289,12 @@ function rehacer(L){
   L.txtP = (async () => {
     do{
       L.txtOtra = false;
-      const g = { ...L.gen };
+      const g = { ...L.gen }, pedido = JSON.stringify(L.gen);
       try{
+        if(L.tipo === 'texto' && g.nombres){
+          await prepararNombres(L, g); // cuál se ve (el más largo, o el que se eligió) y dónde cae cada uno
+          if(JSON.stringify(L.gen) === pedido) L.gen = { ...L.gen, texto: g.texto, nombres: g.nombres };
+        }
         const r = await (L.tipo === 'forma' ? generarForma(g) : L.tipo === 'icono' ? generarIcono(g) : L.tipo === 'qr' ? generarQr(g) : generarTexto(g, L.txtUnir));
         if(r && state.logos.includes(L)){ L.txtAviso = ''; L.txtFallo = false; await (L.tipo === 'texto' ? ponerTexto(L, g, r) : ponerFigura(L, g, r)); }
         else if(!r){ // sin letras: queda lo último que se armó
@@ -9763,6 +10323,7 @@ async function generadosAlDia(){
   }).filter(Boolean));
   /* los textos que quedaron sin unir (paper.js todavía no había llegado): ahora se lo espera. Si no llega,
      van sin unir y el paquete lo avisa */
+  await Promise.all(state.logos.map(medirNombresGuardados).filter(Boolean)); // los nombres de una plantilla, medidos
   const sinUnir = state.logos.filter(l => l.tipo === 'texto' && l.encimados && !l.txtFallo);
   if(sinUnir.length) await Promise.all(sinUnir.map(l => { l.txtUnir = true; return rehacer(l).finally(() => { l.txtUnir = false; }); }));
 }
@@ -9777,14 +10338,19 @@ async function ponerTexto(L, g, r){
   const cx = L.x + L.w/2, cy = L.y + L.h/2, z = state.zone, eps = 0.004;
   const antes = { x: L.x, y: L.y, w: L.w, h: L.h };
   const enArea = !!z && L.x >= z.x - eps && L.y >= z.y - eps && L.x + L.w <= z.x + z.w + eps && L.y + L.h <= z.y + z.h + eps;
+  const A = L.nomAncla; L.nomAncla = null;
   Object.assign(L, { src: r.url, crop, useTrim: true, fullW: probe.naturalWidth, fullH: probe.naturalHeight, aspect,
-    genOk: g, genSvg: r.svg, genBox: r.box, genCap: r.cap, genX: r.xAlto, genNum: r.num, faltan: r.faltan, encimados: r.encimados, name: nombreTexto(g) });
+    genOk: g, genSvg: r.svg, genBox: r.box, genInk: r.ink, genCap: r.cap, genX: r.xAlto, genNum: r.num, faltan: r.faltan, encimados: r.encimados, name: nombreTexto(g) });
   const w0 = esc ? esc * r.box.w * FW : L.w*FW;
   let w = w0, h = w / aspect;
-  /* si con esa letra no entra en el área de impresión (o en la foto), se achica hasta entrar */
+  /* si con esa letra no entra en el área de impresión (o en la foto), se achica hasta entrar. Con un nombre por
+     unidad lo que tiene que entrar son todos (el más largo y las letras que bajan o suben de cualquiera): la letra
+     es la misma para todos, así que se achica la de todos */
+  const C = esNombres(L) ? L.nomCajas : null;
+  const fw = C ? (C.todo.x2 - C.todo.x1) / Math.max(1e-9, C.ver.x2 - C.ver.x1) : 1, fh = C ? (C.todo.y2 - C.todo.y1) / Math.max(1e-9, C.ver.y2 - C.ver.y1) : 1;
   const maxW = z ? z.w*FW : FW, maxH = z ? z.h*FH : FH;
-  if(w > maxW){ w = maxW; h = w / aspect; }
-  if(h > maxH){ h = maxH; w = h * aspect; }
+  if(w*fw > maxW){ w = maxW/fw; h = w / aspect; }
+  if(h*fh > maxH){ h = maxH/fh; w = h * aspect; }
   L.w = w/FW; L.h = h/FH;
   L.x = clamp(cx - L.w/2, 0, Math.max(0, 1 - L.w));
   L.y = clamp(cy - L.h/2, 0, Math.max(0, 1 - L.h));
@@ -9797,11 +10363,21 @@ async function ponerTexto(L, g, r){
   const pisa = (a, b) => a.x < b.x + b.w - eps && a.x + a.w > b.x + eps && a.y < b.y + b.h - eps && a.y + a.h > b.y + eps;
   // (un vecino de costado: ya compartían la altura. Si lo pisa por abajo, porque se agregó un renglón, no se corre)
   const vecino = state.logos.find(o => o !== L && !(o.rot || 0) && !pisa(antes, o) && pisa(L, o) && antes.y < o.y + o.h - eps && antes.y + antes.h > o.y + eps);
-  if(vecino && !(L.rot || 0)){
+  if(vecino && !(L.rot || 0) && !C){ // (los nombres no: la letra tiene que ser la misma en todos)
     const aLaIzq = vecino.x + vecino.w/2 < antes.x + antes.w/2;
     const libre = aLaIzq ? (z && enArea ? z.x + z.w : 1) - antes.x : antes.x + antes.w - (z && enArea ? z.x : 0);
     if(L.w > libre && libre > 0){ const k2 = libre / L.w; L.w *= k2; L.h *= k2; w *= k2; L.y = clamp(cy - L.h/2, 0, Math.max(0, 1 - L.h)); }
     L.x = aLaIzq ? antes.x : antes.x + antes.w - L.w;
+  }
+  /* otro nombre de la lista (o la lista cambió): queda alineado como antes (al centro, a la izquierda o a la
+     derecha) y sobre la misma línea de base, como va a quedar en cada unidad. Sin esto el boceto saltaba un poco
+     con los nombres que tienen letras que bajan («Guadalupe» y «Juan») */
+  if(A && C && A.ink && A.w > 0 && r.ink && r.ink.x2 > r.ink.x1 && !(L.rot || 0)){
+    const al = L.gen.alin || 'center', kpx = w / (r.ink.x2 - r.ink.x1); // píxeles por unidad del SVG
+    const nx = al === 'left' ? A.x*FW : al === 'right' ? (A.x + A.w)*FW - w : (A.x + A.w/2)*FW - w/2;
+    const ny = A.y*FH + (r.ink.y1 - A.ink.y1) * kpx;
+    L.x = clamp(nx/FW, 0, Math.max(0, 1 - L.w));
+    L.y = clamp(ny/FH, 0, Math.max(0, 1 - L.h));
   }
   if(cmEsc){ L.cmW = cmEsc * r.box.w * (w / w0); L.cmH = L.cmW / aspect; } // con la medida exacta, la medida acompaña
   await new Promise(res => rebuildLogo(L, res));
@@ -9920,7 +10496,13 @@ function notaTexto(L){
   av.textContent = ''; box.textContent = '';
   const linea = (txt, aviso) => { const s = document.createElement('div'); s.textContent = txt; (aviso ? av : box).appendChild(s); };
   if(L.txtAviso) linea(L.txtAviso, true);
-  if(L.faltan && L.faltan.length) linea(textoFaltan(L) + ': esas letras quedan en blanco, en el boceto y en el taller. Borralas o elegí otra tipografía.', true);
+  if(esNombres(L)){
+    const fx = L.nomFaltan || [];
+    if(fx.length) linea((fx.length === 1 ? 'En un nombre hay' : 'En ' + fx.length + ' nombres hay') + ' letras que esta tipografía no tiene: '
+      + fx.slice(0, 3).map(([t, f]) => '«' + recorteTexto(t, 22) + '»' + (f ? ' (' + f.join(' ') + ')' : ' (ninguna)')).join(', ') + (fx.length > 3 ? '…' : '')
+      + '. Esas letras quedan en blanco, en el boceto y en el taller: corregilas en la lista o elegí otra tipografía.', true);
+  }
+  else if(L.faltan && L.faltan.length) linea(textoFaltan(L) + ': esas letras quedan en blanco, en el boceto y en el taller. Borralas o elegí otra tipografía.', true);
   const F = esFuenteCliente(L.gen.fuente) ? fuentesCliente.get(L.gen.fuente) : null;
   if(F && F.sinGuardar) linea('No se pudo guardar esta tipografía en el navegador: se usa ahora, pero no viaja al taller ni queda para la próxima.', true);
   /* letras que se pisan y quedaron sin unir: se ve bien, pero para cortar o bordar hay que unirlas. Mientras
@@ -9941,8 +10523,13 @@ function syncTextoPop(){
   $('txtFuenteNom').textContent = etiquetaFuente(g) + (esFuenteCliente(g.fuente) ? ' (del cliente)' : '') // una «Montserrat» del cliente no es la de la lista
     + ((L.txtP || L.txtTimer) && !fuenteBajada(g) ? ' · ⏳ bajando…' : '');
   pintarFuentes(L); pintarPesos(L);
-  const varias = String(g.texto).trim().includes('\n');
-  $('txtAlinFila').hidden = !varias; $('txtInterlFila').hidden = !varias;
+  const varias = String(g.texto).trim().includes('\n'), N = g.nombres;
+  // con un nombre por unidad, la alineación dice dónde se apoyan los nombres más cortos que el que se ve
+  $('txtAlinFila').hidden = !varias && !N; $('txtInterlFila').hidden = !varias;
+  document.querySelectorAll('#txtModo button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.modo === 'nombres') === !!N)));
+  $('lbPopTexto').querySelector('.txtCab .lbPopTit').textContent = N ? 'Nombres' : 'Texto';
+  $('txtTexto').hidden = !!N; $('txtNombresBox').hidden = !N;
+  if(N) syncNombresPop(L);
   document.querySelectorAll('#txtAlin button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.alin === (g.alin || 'center'))));
   const esp = g.esp || 0, il = g.interl || 1.2;
   const espTxt = !esp ? 'Normal' : esp < 0 ? 'Más juntas (−' + (-esp) + ')' : 'Más separadas (+' + esp + ')';
@@ -9953,6 +10540,164 @@ function syncTextoPop(){
 }
 function cambioTexto(L){ L.txtAviso = ''; L.txtFallo = false; regenerar(L); syncTextoPop(); }
 function textoElegido(){ const L = selLogo(); return L && L.tipo === 'texto' && L.gen ? L : null; }
+
+/* ---- un nombre distinto en cada unidad (ver «nombres por unidad», arriba) ----
+   Se mide cada nombre con la tipografía (sin dibujarlo): así se sabe cuál es el más largo (el que se ve, salvo que se
+   elija otro), si entran todos y qué letras faltan en cualquiera de ellos */
+const esNombres = l => !!(l && l.tipo === 'texto' && l.gen && l.gen.nombres);
+const medNombres = new Map(); // tipografía, grosor, espaciado y nombre → su tinta (null si no dibuja ninguna letra)
+async function prepararNombres(L, g){
+  const lista = nombresDe(g);
+  if(!lista.length){ L.nomMed = null; L.nomCajas = null; L.nomFaltan = []; return; }
+  const m = await cargarMotor(g);
+  if(medNombres.size > 20000) medNombres.clear();
+  const base = g.fuente + '@' + (g.peso || 400) + '|' + (g.esp || 0) + '|';
+  const med = lista.map(t => {
+    const k = base + t;
+    if(!medNombres.has(k)){
+      const r = textoEnCurvas(m, { ...g, texto: t }, null);
+      medNombres.set(k, r ? { x1: r.ink.x1, y1: r.ink.y1, x2: r.ink.x2, y2: r.ink.y2, faltan: r.faltan } : null);
+    }
+    return medNombres.get(k);
+  });
+  let ver = g.nombres.fijo ? clamp(g.nombres.ver || 0, 0, lista.length - 1) : masLargo(med);
+  if(ver < 0 || !med[ver]) ver = Math.max(0, med.findIndex(Boolean));
+  g.nombres = { ...g.nombres, ver };
+  g.texto = lista[ver];
+  L.nomMed = med;
+  L.nomCajas = cajasNombres(med, ver, g.alin || 'center');
+  L.nomFaltan = lista.map((t, i) => !med[i] ? [t, null] : med[i].faltan.length ? [t, med[i].faltan] : null).filter(Boolean);
+}
+/* antes de cambiar el nombre que se ve: dónde está ahora, para que el que viene quede alineado igual */
+function anclarNombre(L){ if(L.genInk && L.w > 0) L.nomAncla = { ink: { ...L.genInk }, x: L.x, y: L.y, w: L.w, h: L.h }; }
+function cambiarNombres(L, cambios){
+  anclarNombre(L);
+  L.gen = { ...L.gen, nombres: { ...L.gen.nombres, ...cambios } };
+  cambioTexto(L);
+}
+/* la medida de un nombre de la lista, con la misma letra que el que se ve (null sin escala) */
+function medidaNombre(L, i){
+  const C = L.nomCajas, m = medidaWH(L), c = C && C.cajas[i];
+  if(!c || !m || !(m.w > 0)) return null;
+  const k = m.w / (C.ver.x2 - C.ver.x1);
+  return { w: (c.x2 - c.x1) * k, h: (c.y2 - c.y1) * k };
+}
+function syncNombresPop(L){
+  const N = L.gen.nombres, lista = nombresDe(L.gen), n = lista.length;
+  if(document.activeElement !== $('txtNombres')) $('txtNombres').value = N.lista.join('\n');
+  const ver = n ? clamp(N.ver || 0, 0, n - 1) : 0;
+  $('txtNomAnt').disabled = $('txtNomSig').disabled = $('txtNomLargo').disabled = n < 2;
+  // arriba cuál es («en el boceto, 4 de 20») y abajo el nombre entero (si no entra, con «…»: el título lo tiene)
+  const sm = document.createElement('small'), nb = document.createElement('b');
+  sm.textContent = n ? 'En el boceto · ' + (ver + 1) + ' de ' + n : 'Todavía no hay nombres';
+  nb.textContent = n ? lista[ver] : '';
+  $('txtNomVer').replaceChildren(sm, ...(n ? [nb] : []));
+  $('txtNomVer').title = n ? lista[ver] : '';
+  $('txtNomLargo').setAttribute('aria-pressed', String(n > 1 && !N.fijo));
+  document.querySelectorAll('#txtCaja button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.caja === (N.caja || 'tal'))));
+  notaNombres(L);
+}
+function notaNombres(L){
+  const box = $('txtNomNota');
+  box.textContent = '';
+  const linea = (txt, cls) => { const d = document.createElement('div'); d.textContent = txt; if(cls) d.className = cls; box.appendChild(d); };
+  const N = L.gen.nombres, n = N.lista.length, info = L.nomInfo;
+  if(!n){ linea('Pegá la lista, un nombre por renglón. En el boceto se ve uno (el más largo) y al taller van todos, uno por unidad.'); return; }
+  const cant = cantidadDe($('f_cantidad').value), uno = n === 1 ? ' nombre' : ' nombres';
+  if(!cant) linea(n + uno + '. La ficha todavía no tiene la cantidad del pedido: al aplicar queda en ' + n + '.');
+  else if(cant === n) linea(n + uno + ': uno por cada unidad del pedido ✓', 'ok');
+  else if(cant > n) linea(n + uno + ' y la cantidad del pedido es ' + cant + ': ' + (cant - n === 1 ? 'una unidad quedaría' : (cant - n) + ' unidades quedarían') + ' sin nombre.', 'ojo');
+  else linea(n + uno + ' y la cantidad del pedido es ' + cant + ': sobran ' + (n - cant) + ' (o hay que corregir la cantidad).', 'ojo');
+  if(info){
+    if(info.encabezado) linea('Se sacó el encabezado de la planilla («' + recorteTexto(info.encabezado, 30) + '»).');
+    if(info.numerados) linea('Se sacaron los números o viñetas del principio de ' + (info.numerados === 1 ? 'un renglón.' : info.numerados + ' renglones.'));
+    if(info.sobran) linea('Son más de ' + NOMBRES_MAX + ': quedaron los primeros ' + NOMBRES_MAX + ' (' + info.sobran + ' afuera). Para más, otro boceto.', 'ojo');
+  }
+  const rep = listaDeNombres(N.lista.join('\n')).repetidos;
+  if(rep.length) linea('Se repiten: ' + rep.slice(0, 4).map(([t, c]) => recorteTexto(t, 20) + ' (' + c + ')').join(', ') + (rep.length > 4 ? '…' : '') + '. Si son personas distintas, está bien.', 'ojo');
+  const lg = L.nomMed ? masLargo(L.nomMed) : -1, ml = lg >= 0 ? medidaNombre(L, lg) : null, a = alturaLetra(L);
+  if(ml) linea('Todos con la misma letra' + (a ? ' (' + a.que + ' de ' + fmtMm(a.cm) + ')' : '') + '. El más largo, «' + recorteTexto(nombresDe(L.gen)[lg], 24) + '», mide ' + fmtPair(ml.w, ml.h) + '.');
+  const tec = tecnicaElegida() || '';
+  if(/serigraf|tampograf/i.test(tec.normalize('NFD').replace(/[̀-ͯ]/g, '')))
+    linea('En ' + tec + ' cada nombre necesita su propio shablón o cliché: para nombres distintos lo habitual es láser, DTF, vinilo, sublimación o bordado.', 'ojo');
+}
+document.querySelectorAll('#txtModo button').forEach(b => b.addEventListener('click', () => {
+  const L = textoElegido();
+  if(!L) return;
+  const quiere = b.dataset.modo === 'nombres';
+  if(quiere === !!L.gen.nombres) return;
+  anclarNombre(L);
+  if(quiere){
+    /* la lista de antes, si se volvió a «Igual en todas» y se arrepintió; si no, lo que dice el texto (cada renglón,
+       un nombre), salvo que sea el «Tu texto» del principio */
+    const t = limpiarTexto(L.gen.texto).trim(), previa = L.nomGuardada;
+    const r = previa ? null : listaDeNombres(t && t !== TEXTO_NUEVO.texto ? t : '');
+    L.nomInfo = r;
+    L.gen = { ...L.gen, nombres: previa ? { ...previa } : { lista: r.nombres, caja: 'tal', ver: 0, fijo: false } };
+  } else {
+    L.nomGuardada = { ...L.gen.nombres };
+    const g = { ...L.gen }; delete g.nombres; L.gen = g;
+    L.nomMed = null; L.nomCajas = null; L.nomFaltan = []; L.nomAncla = null;
+  }
+  cambioTexto(L);
+  if(quiere) setTimeout(() => { $('txtNombres').focus(); }, 0);
+}));
+$('txtNombres').addEventListener('input', () => {
+  const L = textoElegido();
+  if(!L || !L.gen.nombres) return;
+  const r = listaDeNombres($('txtNombres').value), N = L.gen.nombres;
+  L.nomInfo = r;
+  /* el que se eligió para ver sigue a la vista si todavía está en la lista */
+  let ver = N.ver || 0, fijo = !!N.fijo;
+  if(fijo){
+    const antes = nombresDe(L.gen)[ver], k = r.nombres.map(t => formatoNombre(t, N.caja)).indexOf(antes);
+    if(k >= 0) ver = k; else { ver = 0; fijo = false; }
+  }
+  cambiarNombres(L, { lista: r.nombres, ver, fijo });
+});
+$('txtNombres').addEventListener('change', () => { const L = textoElegido(); if(L) syncTextoPop(); }); // al salir, la lista como va
+function verNombre(paso){
+  const L = textoElegido();
+  if(!L || !L.gen.nombres) return;
+  const n = L.gen.nombres.lista.length;
+  if(n < 2) return;
+  if(paso === 0) cambiarNombres(L, { fijo: false }); // el más largo
+  else cambiarNombres(L, { ver: (((L.gen.nombres.ver || 0) + paso) % n + n) % n, fijo: true });
+}
+$('txtNomAnt').addEventListener('click', () => verNombre(-1));
+$('txtNomSig').addEventListener('click', () => verNombre(1));
+$('txtNomLargo').addEventListener('click', () => verNombre(0));
+document.querySelectorAll('#txtCaja button').forEach(b => b.addEventListener('click', () => {
+  const L = textoElegido();
+  if(L && L.gen.nombres) cambiarNombres(L, { caja: b.dataset.caja });
+}));
+/* sin lista no se aplica: en el boceto se vería «Nombre Apellido» y al taller no iría nada */
+function frenoNombresSinLista(){
+  const L = state.logos.find(l => esNombres(l) && !l.gen.nombres.lista.length);
+  if(!L) return false;
+  selectLogo(state.logos.indexOf(L));
+  L.txtAviso = 'Falta pegar la lista de nombres (uno por renglón), o pasá el texto a «Igual en todas».';
+  editarElemento(L);
+  return true;
+}
+/* las medidas de los nombres de una plantilla (o de un deshacer): se rehacen sin tocar el dibujo */
+function medirNombresGuardados(L){
+  if(!esNombres(L) || L.nomMed || !L.gen.nombres.lista.length) return null;
+  return L.nomP || (L.nomP = prepararNombres(L, { ...L.gen }).catch(() => {}).finally(() => { L.nomP = null; if(selLogo() === L) syncTextoPop(); }));
+}
+/* lo que necesita el paquete del taller: cada nombre en curvas (las letras que se tocan, unidas) */
+window.__nombresEnCurvas = async N => {
+  const g = { ...TEXTO_NUEVO, ...N.gen, alin: N.alin || 'center' };
+  const m = await cargarMotor(g);
+  const armar = unir => N.lista.map(t => textoEnCurvas(m, { ...g, texto: t }, unir));
+  let rs = armar(null), sinUnir = false;
+  if(rs.some(r => r && r.porUnir)){
+    if(!window.paper){ try{ await conTiempo(cargarPaper(), 15000); }catch(e){} }
+    if(window.paper){ try{ rs = armar(unirContornos); }catch(e){ sinUnir = true; } }
+    else sinUnir = true;
+  }
+  return { sinUnir, nombres: rs.map(r => r ? { d: (r.svg.match(/ d="([^"]*)"/) || [])[1] || '', ink: r.ink, faltan: r.faltan } : null) };
+};
 $('lbTexto').addEventListener('click', () => abrirPopBarra('texto'));
 $('txtTexto').addEventListener('input', () => {
   const L = textoElegido();
@@ -11234,17 +11979,19 @@ async function listoParaAplicar(){
     editarElemento(malo);
     return false;
   }
-  if(frenoQrSinLink()) return false;
+  if(frenoQrSinLink() || frenoNombresSinLista()) return false;
   // «Tu texto» tal cual: casi seguro que se olvidó de escribirlo
-  const sinEscribir = state.logos.filter(l => l.tipo === 'texto' && l.gen && l.gen.texto.trim() === TEXTO_NUEVO.texto);
+  const sinEscribir = state.logos.filter(l => l.tipo === 'texto' && l.gen && !l.gen.nombres && l.gen.texto.trim() === TEXTO_NUEVO.texto);
   if(sinEscribir.length && !confirm((sinEscribir.length > 1 ? 'Hay ' + sinEscribir.length + ' textos que todavía dicen' : 'Hay un texto que todavía dice')
     + ' «' + TEXTO_NUEVO.texto + '».\n\n¿Aplicar igual?')) return false;
   /* no entra o se sale del área: el taller no lo puede imprimir así. Con varios elementos viene después la
      pregunta de cómo se imprimen: el aviso va ahí adentro (eran dos preguntas seguidas) */
   const excede = avisoExcede();
   if(excede && state.logos.length < 2 && !confirm(excede + '\n\n¿Aplicar igual?')) return false;
-  const faltan = state.logos.filter(l => l.tipo === 'texto' && l.faltan && l.faltan.length);
-  if(faltan.length && !confirm(faltan.map(l => l.name + ': la tipografía no tiene ' + l.faltan.map(c => '«' + c + '»').join(', ')).join('\n')
+  const faltan = state.logos.filter(l => l.tipo === 'texto' && (esNombres(l) ? (l.nomFaltan || []).length : l.faltan && l.faltan.length));
+  if(faltan.length && !confirm(faltan.map(l => esNombres(l)
+    ? l.name + ': la tipografía no tiene letras de ' + l.nomFaltan.slice(0, 5).map(([t, f]) => '«' + recorteTexto(t, 24) + '»' + (f ? ' (' + f.join(' ') + ')' : '')).join(', ') + (l.nomFaltan.length > 5 ? ' y ' + (l.nomFaltan.length - 5) + ' más' : '')
+    : l.name + ': la tipografía no tiene ' + l.faltan.map(c => '«' + c + '»').join(', ')).join('\n')
     + '.\n\nEsas letras quedan en blanco en el boceto y en el taller. ¿Aplicar igual?')) return false;
   return true;
 }
@@ -11566,8 +12313,27 @@ const fichaArte = l => ({
   // un QR: qué tiene que leer el taller al probarlo, y cuánto miden sus cuadraditos
   qr: l.tipo === 'qr' && l.gen ? (mm => ({ link: qrLimpio(l.gen.texto), n: qrCuadros(l), mm: +mm.toFixed(2), fondo: !!l.gen.fondo, centro: !!l.gen.centro, chico: mm > 0 && mm < QR_MM_MIN }))(qrCuadradito(l)) : undefined,
   encimados: l.tipo === 'texto' && l.encimados ? true : undefined,
-  faltan: (l.tipo === 'texto' && l.faltan && l.faltan.length) ? l.faltan.slice() : undefined,
+  faltan: (l.tipo === 'texto' && !esNombres(l) && l.faltan && l.faltan.length) ? l.faltan.slice() : undefined,
+  nombres: esNombres(l) ? datosNombres(l) : undefined,
 });
+/* un nombre por unidad, para la ficha y el taller: la lista como va (con sus mayúsculas), con qué tipografía, cuál
+   se ve en el boceto y la tinta de cada uno (en las coordenadas del SVG del texto: comparten la línea de base). Con
+   eso y la medida del que se ve se sabe dónde y de qué tamaño va cada uno */
+function datosNombres(l){
+  const g = l.gen, lista = nombresDe(g), C = l.nomCajas;
+  if(!lista.length || !C || !l.nomMed) return undefined;
+  const cm = cmDe(l), r2 = v => +(+v).toFixed(2);
+  return {
+    lista, ver: g.nombres.ver || 0, alin: g.alin || 'center', caja: g.nombres.caja || 'tal',
+    gen: { fuente: g.fuente, fuenteNom: g.fuenteNom, peso: g.peso, esp: g.esp || 0, variable: g.variable || undefined },
+    fuenteTxt: etiquetaFuente(g) + (esFuenteCliente(g.fuente) ? ' (del cliente)' : ''),
+    ink: [C.ver.x1, C.ver.y1, C.ver.x2, C.ver.y2].map(r2),
+    med: l.nomMed.map(m => m ? [m.x1, m.y1, m.x2, m.y2].map(r2) : null),
+    cmPorU: cm > 0 ? +(cm / (C.ver.x2 - C.ver.x1)).toPrecision(6) : 0, // cm por unidad del SVG
+    faltan: (l.nomFaltan || []).map(([t, f]) => [t, f ? f.slice() : null]),
+    repetidos: listaDeNombres(lista.join('\n')).repetidos,
+  };
+}
 $('unirClose').addEventListener('click', () => { $('unirModal').hidden = true; unirCache = null; });
 
 async function aplicarBoceto(unir){
@@ -11630,6 +12396,7 @@ async function aplicarBoceto(unir){
     logos,
     unidos: unir ? state.logos.length : 0,
     hayGenerados: state.logos.some(esGenerado),
+    nombres: Math.max(0, ...state.logos.filter(esNombres).map(l => nombresDe(l.gen).length)),
     modo: state.mode,
     fotoCmW: kEsc ? frEsc.w * kEsc : 0,
     fotoCmH: kEsc ? frEsc.h * kEsc : 0,
@@ -11641,7 +12408,7 @@ async function aplicarBoceto(unir){
 $('downloadBtn').addEventListener('click', async () => {
   if(!state.logos.length) return;
   await generadosAlDia(); // el PNG con lo último que se escribió
-  if(frenoQrSinLink()) return;
+  if(frenoQrSinLink() || frenoNombresSinLista()) return;
   const name = productNameVal() || 'producto';
   const a = document.createElement('a');
   a.download = `boceto-${name.toLowerCase().replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'producto'}.png`;
@@ -11682,7 +12449,7 @@ window.__bocetoSnapshot = () => {
       z: l.z || undefined,
       // un texto: lo que dice y con qué tipografía (para seguir editándolo) y sus curvas (para el taller)
       tipo: l.tipo || undefined, gen: esGenerado(l) && l.genOk ? { ...l.genOk } : undefined,
-      genSvg: l.genSvg || undefined, genBox: l.genBox ? { ...l.genBox } : undefined, genCap: l.genCap || undefined, genX: l.genX || undefined, genNum: l.genNum || undefined,
+      genSvg: l.genSvg || undefined, genBox: l.genBox ? { ...l.genBox } : undefined, genInk: l.genInk ? { ...l.genInk } : undefined, genCap: l.genCap || undefined, genX: l.genX || undefined, genNum: l.genNum || undefined,
       encimados: l.encimados || undefined,
       genEsc: l.genEsc || undefined, genCmEsc: l.genCmEsc || undefined, // el tamaño de letra elegido
       faltan: (l.faltan && l.faltan.length) ? l.faltan.slice() : undefined,
@@ -11755,6 +12522,7 @@ window.__bocetoRestore = data => {
       makeLogoEl(logo);
       state.logos.push(logo);
       rebuildLogo(logo, () => { syncLogoUI(); render(); });
+      medirNombresGuardados(logo); // un nombre por unidad: cuál es el más largo, si entran, qué letras faltan
     });
     ordenarCapas();
     state.sel = state.logos.length ? clamp(data.sel >= 0 ? data.sel : 0, 0, state.logos.length-1) : -1;
