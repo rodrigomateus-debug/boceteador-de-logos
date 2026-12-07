@@ -490,6 +490,27 @@ mismo lleva **un nombre por unidad**. En el menú del texto, «Un nombre por uni
   cada uno, cuál se ve en el boceto, los repetidos y los que tienen letras que faltan. Va
   en dos columnas y en las hojas que hagan falta (`hojasDeNombres`, que estima el alto de
   cada renglón por el largo del nombre).
+- **Después de la lista, los nombres en curvas listos para imprimir** (pedido de Rodrigo
+  del 07/12/2026): hojas A4 **a medida real**, con los nombres **uno abajo del otro** en el
+  orden de la lista, en negro, alineados como en el boceto y con 0,5 cm de aire
+  (`PLANCHA_SEP_CM`). Cada nombre es su trazado, armado con la tipografía del boceto (lo
+  mismo que el paquete del taller, `window.__nombresEnCurvas`): no hace falta tener la
+  tipografía para imprimirla y en el PDF no queda como texto. Va en la vista previa, en
+  «Imprimir / PDF» (hay que imprimir al 100 %, sin «ajustar a la página»: lo dice arriba de
+  la hoja) y en el PDF editable (Corel), donde cada nombre es una curva. Arriba, chico, dice
+  qué es, el PDV, el cliente y la tipografía; en rojo, los que no se pudieron pasar a curvas,
+  los achicados (uno más ancho que el A4 se achica para que entre; a medida real va en la
+  plancha del paquete) y si a alguno le faltan letras. Con una sola hoja de lista es la
+  tercera hoja: la ficha, la lista y los nombres en curvas. Las curvas se arman una vez
+  (`curvasDe`: se guardan mientras no cambien la lista, la letra, la alineación ni la
+  medida); mientras tanto la hoja dice «Armando…» y la vista previa se redibuja sola.
+  Imprimir, descargar el HTML y el PDF editable esperan a que estén (y reintentan si antes
+  falló, por ejemplo sin conexión para bajar la tipografía). El reparto en hojas es
+  `hojasDeCurvas` (con `CURVAS_HOJA`, el A4 y sus márgenes), probado en `test_nombres.mjs`.
+- Al abrir el generador con una hoja de nombres guardada, la primera vez la ficha se
+  dibuja sin las hojas de los nombres y se redibuja apenas termina de cargar
+  (`scriptCargado`): antes saltaba «Cannot access 'claveNombre' before initialization» y el
+  boceteador no cargaba.
 - **En el paquete del taller**, la carpeta de esa aplicación lleva, en vez del arte único:
   - `Nombres - una pagina por unidad - medida real.pdf`: una página por unidad, en el
     orden de la lista, con el resto del arte (el logo, si van unidos) siempre igual y el
