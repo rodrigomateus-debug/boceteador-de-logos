@@ -7,7 +7,7 @@ const html = fs.readFileSync(new URL('./generador-bocetos.html', import.meta.url
 const i = html.indexOf('/* ---------- nombres por unidad ----------'), j = html.indexOf('/* fin de los nombres por unidad */', i);
 assert.ok(i >= 0 && j > i, 'no encontré el bloque de los nombres por unidad');
 const N = new Function(html.slice(i, j)
-  + 'return { NOMBRES_MAX, NOMBRES_CAJA, claveNombre, listaDeNombres, formatoNombre, nombresDe, masLargo, cajasNombres, planchaNombres, trazadoAPdf, svgNombre, csvNombres, cantidadDe, hojasDeNombres, altoFilaNombre, NOMBRES_ALTO1, NOMBRES_ALTO };')();
+  + 'return { NOMBRES_MAX, NOMBRES_CAJA, claveNombre, listaDeNombres, formatoNombre, nombresDe, masLargo, cajasNombres, planchaNombres, trazadoAPdf, svgNombre, csvNombres, cantidadDe, hojasDeNombres, altoFilaNombre, NOMBRES_ALTO1, NOMBRES_ALTO, hojasDeCurvas, CURVAS_HOJA, PLANCHA_SEP_CM };')();
 
 // ---- la lista pegada ----
 let r = N.listaDeNombres('Juan\nPedro\n\n  Julián  \r\n');
@@ -130,5 +130,35 @@ assert.equal(h[h.length - 1][1][1], 200); // están todos, en orden y sin saltea
 h.flat().reduce((a, [d, e]) => { assert.equal(d, a); return e; }, 0);
 // uno más alto que una columna entera igual entra (solo) y no se cuelga
 assert.deepEqual(N.hojasDeNombres([5000, fila]), [[[0, 1], [1, 2]]]);
+
+// ---- la hoja de los nombres en curvas, lista para imprimir: A4 a medida real, uno abajo del otro ----
+{
+  const H = N.CURVAS_HOJA, ancho = H.w - 2 * H.margen, alto = H.h - H.arriba - H.abajo, sep = N.PLANCHA_SEP_CM;
+  assert.ok(ancho > 18 && ancho < 21 && alto > 25 && alto < 29.7, 'el área de un A4 con márgenes');
+  assert.deepEqual(N.hojasDeCurvas([], ancho, alto, sep), []);
+  // de a uno, en el orden de la lista, con el aire entre uno y otro
+  let c = N.hojasDeCurvas([{ w: 8, h: 1 }, { w: 6, h: 1.2 }, { w: 7, h: 1 }], ancho, alto, sep);
+  assert.equal(c.length, 1);
+  assert.deepEqual(c[0].map(x => [x.i, x.k, x.y]), [[0, 1, 0], [1, 1, 1.5], [2, 1, 3.2]]);
+  // los que no se pudieron pasar a curvas no van (y no corren a los demás)
+  c = N.hojasDeCurvas([{ w: 8, h: 1 }, null, { w: 7, h: 1 }], ancho, alto, sep);
+  assert.deepEqual(c[0].map(x => [x.i, x.y]), [[0, 0], [2, 1.5]]);
+  // muchos: cuando no entra el siguiente, hoja nueva; están todos, en orden y ninguno se pasa del área
+  const tams = Array.from({ length: 40 }, () => ({ w: 12, h: 1.74 }));
+  c = N.hojasDeCurvas(tams, ancho, alto, sep);
+  const porHoja = Math.floor((alto + sep) / (1.74 + sep));
+  assert.equal(c[0].length, porHoja);
+  assert.equal(c.length, Math.ceil(40 / porHoja));
+  assert.deepEqual(c.flat().map(x => x.i), tams.map((_, i) => i));
+  c.forEach(hj => hj.forEach(x => assert.ok(x.y + x.h <= alto + 1e-9, 'se pasa del área')));
+  c.forEach(hj => assert.equal(hj[0].y, 0)); // cada hoja arranca arriba
+  // uno más ancho que el A4 se achica para que entre (y lo dice k); su alto también
+  c = N.hojasDeCurvas([{ w: 37.2, h: 2 }], ancho, alto, sep);
+  assert.equal(c[0][0].k, ancho / 37.2);
+  assert.ok(Math.abs(c[0][0].h - 2 * ancho / 37.2) < 1e-3);
+  // uno más alto que la hoja igual va (solo) y no se cuelga
+  c = N.hojasDeCurvas([{ w: 5, h: 40 }, { w: 5, h: 1 }], ancho, alto, sep);
+  assert.deepEqual(c.map(hj => hj.map(x => x.i)), [[0], [1]]);
+}
 
 console.log('test_nombres: todo bien');

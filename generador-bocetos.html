@@ -2024,7 +2024,9 @@ function buildPage(p, num, total, enPantalla){
   };
   let html = TPL;
   for(const k in vals) html = html.split('{{'+k+'}}').join(vals[k]);
-  if(N) html = html.replace(/<\/body>\s*<\/html>\s*$/, hojasNombresHtml(p, N, num) + '\n</body>\n</html>');
+  // la lista (la que revisa el cliente) y, después, los nombres en curvas listos para imprimir
+  if(N && scriptCargado) html = html.replace(/<\/body>\s*<\/html>\s*$/, hojasNombresHtml(p, N, num) + '\n' + hojasCurvasHtml(p, N, num) + '\n</body>\n</html>');
+  else if(N && !redibujoPendiente){ redibujoPendiente = true; setTimeout(() => { redibujoPendiente = false; render(); }, 0); } // ver scriptCargado
   return html;
 }
 /* ---- la lista de nombres de una hoja (un nombre por unidad), para que el cliente revise cómo está escrito cada
@@ -2033,7 +2035,49 @@ function nombresDeHoja(p){
   const L = ((p && p.arte && p.arte.logos) || []).find(x => x && x.nombres && Array.isArray(x.nombres.lista) && x.nombres.lista.length);
   return L ? L.nombres : null;
 }
-const NOMBRES_ALIN = { center: 'centrados', left: 'alineados a la izquierda', right: 'alineados a la derecha' };
+/* ---- los nombres en curvas, para la hoja lista para imprimir (después de la lista): cada nombre con la tipografía,
+   a medida real. Se arman con lo mismo que el paquete del taller (window.__nombresEnCurvas) y quedan guardados mientras
+   no cambien la lista, la letra, la alineación ni la medida. Mientras se arman, la hoja dice «Armando…»; al estar, la
+   vista previa se redibuja sola. Imprimir y el PDF editable esperan a que estén (curvasListas) ---- */
+const curvasNombres = new Map();
+const claveCurvas = N => JSON.stringify([N.lista, N.gen, N.alin, N.cmPorU, N.ink, N.ver]);
+// reintentar: si la vez anterior no se pudo (sin conexión para bajar la tipografía), se prueba de nuevo (al imprimir)
+function curvasDe(N, reintentar){
+  const clave = claveCurvas(N);
+  let e = curvasNombres.get(clave);
+  if(e && !(reintentar && e.listo && e.error)) return e;
+  if(curvasNombres.size > 20) curvasNombres.clear();
+  e = { listo: false, error: '', cmU: 0, nombres: [], tams: [], hojas: [] };
+  curvasNombres.set(clave, e);
+  e.p = (async () => {
+    if(typeof window.__nombresEnCurvas !== 'function') throw new Error('el boceteador todavía no está cargado');
+    const r = await window.__nombresEnCurvas(N);
+    /* cm por unidad del trazado: la del boceto (cmPorU), corregida por si la tinta del que se ve no mide igual al
+       volver a armarlo (el paquete del taller hace la misma cuenta, con la medida de la ficha) */
+    const ref = r.nombres[N.ver], refW = ref && ref.ink ? ref.ink.x2 - ref.ink.x1 : 0, inkW = N.ink ? N.ink[2] - N.ink[0] : 0;
+    e.cmU = N.cmPorU > 0 ? (refW > 0 && inkW > 0 ? N.cmPorU * inkW / refW : N.cmPorU) : 0;
+    e.nombres = r.nombres;
+    e.tams = r.nombres.map(h => h && h.d && h.ink && e.cmU ? { w: (h.ink.x2 - h.ink.x1) * e.cmU, h: (h.ink.y2 - h.ink.y1) * e.cmU } : null);
+    const H = CURVAS_HOJA;
+    e.hojas = e.cmU ? hojasDeCurvas(e.tams, H.w - 2 * H.margen, H.h - H.arriba - H.abajo, PLANCHA_SEP_CM) : [];
+  })().catch(err => { e.error = (err && err.message) || 'no se pudieron armar'; })
+    .finally(() => {
+      e.listo = true;
+      const Nv = pages[cur] && nombresDeHoja(pages[cur]);
+      if(Nv && claveCurvas(Nv) === clave) render();
+    });
+  return e;
+}
+const curvasListas = () => Promise.all(pages.map(p => nombresDeHoja(p)).filter(Boolean).map(N => curvasDe(N, true).p));
+// cuántas hojas en curvas lleva una lista: mientras se arman (o si no se pudo), una con el aviso
+const hojasCurvasDe = N => { const e = curvasDe(N); return e.listo && e.hojas.length ? e.hojas.length : 1; };
+/* al arrancar, restore → loadPage dibuja la ficha antes de que el script llegue al bloque de los nombres por unidad (sus
+   const todavía no existen): con una hoja de nombres guardada saltaba «Cannot access 'claveNombre' before
+   initialization», se cortaba el script y el boceteador no cargaba. Esa primera vez la ficha va sin las hojas de los
+   nombres y se redibuja apenas termina de cargar (scriptCargado se prende antes que ese redibujo: van en orden) */
+let scriptCargado = false, redibujoPendiente = false;
+setTimeout(() => { scriptCargado = true; }, 0);
+const NOMBRES_ALIN = { center:'centrados', left: 'alineados a la izquierda', right: 'alineados a la derecha' };
 // el ancho de cada nombre, con la letra del boceto (sin escala, nada)
 const anchoNombre = (N, i) => N.cmPorU > 0 && N.med && N.med[i] ? (N.med[i][2] - N.med[i][0]) * N.cmPorU : 0;
 /* la altura de la letra, la que midió el boceteador */
@@ -2101,6 +2145,44 @@ function hojasNombresHtml(p, N, num){
       + '<span style="font-size:11px; color:' + gris + ';">Formas Publicitarias · Nombres ' + (a + 1) + ' a ' + b + ' de ' + N.lista.length + '</span></div>'
       + '</div>';
   }).join('\n');
+}
+
+/* ---- la hoja de los nombres en curvas, lista para imprimir: A4 a medida real (imprimir al 100 %), uno abajo del otro
+   en el orden de la lista, en negro y alineados como en el boceto. Cada nombre es su trazado (un SVG medido en cm), así
+   el PDF los guarda en curvas y con la tipografía tal cual. Arriba, chico, qué es; lo que hay que revisar, en rojo ---- */
+const cmCss = v => +(+v).toFixed(3) + 'cm';
+// dónde va un nombre de ancho w (cm) en el A4, según la alineación
+const xCurvas = (alin, w) => alin === 'left' ? CURVAS_HOJA.margen : alin === 'right' ? CURVAS_HOJA.w - CURVAS_HOJA.margen - w : (CURVAS_HOJA.w - w) / 2;
+/* los avisos de una hoja: los que no se pudieron dibujar, los achicados y los que tienen letras que la tipografía no trae */
+function avisosCurvas(N, e, items, primera){
+  const av = [];
+  if(primera){
+    const sin = e.tams.map((t, i) => t ? null : i).filter(i => i != null);
+    if(sin.length) av.push('No se pudieron pasar a curvas (componerlos a mano): ' + sin.slice(0, 6).map(i => '«' + N.lista[i] + '»').join(', ') + (sin.length > 6 ? ' y ' + (sin.length - 6) + ' más' : '') + '.');
+    if((N.faltan || []).length) av.push('A ' + (N.faltan.length === 1 ? 'un nombre le faltan letras' : N.faltan.length + ' nombres les faltan letras') + ' que la tipografía no trae: ver la lista.');
+  }
+  items.filter(it => it.k < 1).forEach(it => av.push('«' + N.lista[it.i] + '» reducido al ' + Math.floor(it.k * 100) + ' %: mide ' + fmtCmCorto(e.tams[it.i].w) + ' cm y no entra en A4 (a medida real va en la plancha del paquete).'));
+  return av;
+}
+function hojasCurvasHtml(p, N, num){
+  const e = curvasDe(N), H = CURVAS_HOJA, gris = 'var(--text-muted,#6E6E85)', pdv = esc($('f_pdv').value), cli = esc($('f_cliente').value);
+  const hoja = (cuerpo, h, total, avisos) => '<div class="bcp-nombres bcp-curvas" style="break-before:page; page-break-before:always; position:relative; width:210mm; height:296mm; margin:24px auto 0; background:#fff; overflow:hidden; font-family:var(--font-primary,sans-serif);">'
+    + '<div style="position:absolute; left:' + cmCss(H.margen) + '; right:' + cmCss(H.margen) + '; top:0.6cm; display:flex; justify-content:space-between; align-items:flex-start; gap:12px; font-size:9px; line-height:1.45; color:' + gris + ';">'
+    + '<div style="min-width:0;"><b style="color:var(--formas-navy,#000085);">Nombres en curvas · medida real</b>' + (pdv ? ' · PDV ' + pdv : '') + (cli ? ' · ' + cli : '')
+    + '<br>' + esc(N.fuenteTxt || '') + ' · en el orden de la lista · imprimir al 100 % (sin «ajustar a la página»)'
+    + (avisos || []).map(a => '<br><span style="color:#B03A2E; font-weight:700;">⚠ ' + esc(a) + '</span>').join('') + '</div>'
+    + '<div style="flex:none; white-space:nowrap;">Hoja ' + num + (total > 1 ? ' · ' + (h + 1) + '/' + total : '') + '</div></div>'
+    + cuerpo + '</div>';
+  const aviso = txt => '<div style="position:absolute; left:' + cmCss(H.margen + 1) + '; right:' + cmCss(H.margen + 1) + '; top:6cm; text-align:center; font-size:13px; line-height:1.5; color:' + gris + ';">' + txt + '</div>';
+  if(!e.listo) return hoja(aviso('Armando los nombres en curvas…'), 0, 1);
+  if(e.error) return hoja(aviso('No se pudieron armar los nombres en curvas (' + esc(e.error) + '). Revisá la conexión a internet (la tipografía se baja la primera vez) y volvé a generar.'), 0, 1);
+  if(!e.cmU) return hoja(aviso('Falta la medida del texto de los nombres en el boceto: sin ella no se pueden armar a medida real.'), 0, 1);
+  if(!e.hojas.length) return hoja(aviso('Ningún nombre se pudo pasar a curvas con esta tipografía.'), 0, 1);
+  return e.hojas.map((items, h) => hoja(items.map(it => {
+    const n = e.nombres[it.i], k = n.ink, t = e.tams[it.i], w = t.w * it.k;
+    return '<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute; left:' + cmCss(xCurvas(N.alin, w)) + '; top:' + cmCss(H.arriba + it.y) + '; width:' + cmCss(w) + '; height:' + cmCss(it.h) + ';"'
+      + ' viewBox="' + [k.x1, k.y1, k.x2 - k.x1, k.y2 - k.y1].map(v => +(+v).toFixed(3)).join(' ') + '" role="img" aria-label="' + esc(N.lista[it.i]) + '"><path d="' + esc(n.d) + '" fill="#000"/></svg>';
+  }).join(''), h, e.hojas.length, avisosCurvas(N, e, items, h === 0))).join('\n');
 }
 
 function buildCurrent(){
@@ -4177,7 +4259,8 @@ $('iaOptsGo').addEventListener('click', () => {
 });
 
 /* --- acciones --- */
-$('btn_print').onclick = ()=>{
+$('btn_print').onclick = async ()=>{
+  await curvasListas(); // los nombres en curvas (si hay), antes de armar lo que se imprime
   const name = docName();
   const prevTitle = document.title;
   // el nombre sugerido del PDF puede salir del título del iframe o del de la
@@ -4208,7 +4291,8 @@ $('btn_print').onclick = ()=>{
   setTimeout(go, 2500); // por si las fuentes externas demoran la carga del iframe
   pf.srcdoc = buildAll();
 };
-$('btn_download').onclick = ()=>{
+$('btn_download').onclick = async ()=>{
+  await curvasListas();
   const blob = new Blob([buildAll()], {type:'text/html'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -4611,6 +4695,46 @@ async function corelSheet(doc, p, num, total){
       text('Formas Publicitarias · Nombres ' + (cols[0][0] + 1) + ' a ' + cols[1][1] + ' de ' + NN.lista.length, R, fy + 10, { size: 10, color: GRAY, align: 'right' });
     });
   }
+
+  /* ---- los nombres en curvas, listos para imprimir (las mismas hojas que la ficha HTML): cada nombre es un trazado
+     (moveTo / lineTo / curveTo, relleno), a medida real y en negro. Sin las curvas, la hoja lo dice ---- */
+  if(NN){
+    const e = curvasDe(NN);
+    await e.p;
+    const H = CURVAS_HOJA, PX = 794 / H.w, PT = 72 / 2.54, RED = [176,58,46];
+    const enc = (h, total, avisos) => {
+      doc.addPage();
+      const pdvT = $('f_pdv').value, cli = $('f_cliente').value;
+      text('NOMBRES EN CURVAS · MEDIDA REAL' + (pdvT ? ' · PDV ' + pdvT : '') + (cli ? ' · ' + cli : ''), H.margen * PX, 0.6 * PX, { size: 8.5, bold: true, color: NAVY, maxW: W - 90 });
+      text('Hoja ' + num + (total > 1 ? ' · ' + (h + 1) + '/' + total : ''), (H.w - H.margen) * PX, 0.6 * PX, { size: 8.5, color: GRAY, align: 'right' });
+      let y = 0.6 * PX + 12;
+      y += text((NN.fuenteTxt || '') + ' · en el orden de la lista · imprimir al 100 % (sin «ajustar a la página»)', H.margen * PX, y, { size: 8.5, color: GRAY, maxW: W - 90 });
+      (avisos || []).forEach(a => { y += text('! ' + a, H.margen * PX, y, { size: 8.5, bold: true, color: RED, maxW: W - 90 }); });
+    };
+    const aviso = t => { enc(0, 1); text(t, H.w / 2 * PX, 6 * PX, { size: 13, color: GRAY, align: 'center', maxW: W - 80 }); };
+    if(e.error) aviso('No se pudieron armar los nombres en curvas (' + e.error + '). Revisá la conexión a internet y volvé a generar.');
+    else if(!e.cmU) aviso('Falta la medida del texto de los nombres en el boceto: sin ella no se pueden armar a medida real.');
+    else if(!e.hojas.length) aviso('Ningún nombre se pudo pasar a curvas con esta tipografía.');
+    else e.hojas.forEach((items, h) => {
+      enc(h, e.hojas.length, avisosCurvas(NN, e, items, h === 0));
+      doc.setFillColor(0, 0, 0);
+      items.forEach(it => {
+        const n = e.nombres[it.i], k = n.ink, t = e.tams[it.i], w = t.w * it.k;
+        // del trazado (unidades del SVG, y hacia abajo) a puntos de la página de jsPDF (también y hacia abajo)
+        const s = e.cmU * it.k * PT, x0 = xCurvas(NN.alin, w) * PT, y0 = (H.arriba + it.y) * PT;
+        const ops = trazadoAPdf(n.d, [s, 0, 0, s, x0 - k.x1 * s, y0 - k.y1 * s]).split('\n');
+        let hay = false;
+        ops.forEach(o => {
+          const v = o.trim().split(/\s+/), op = v.pop(), c = v.map(Number);
+          if(op === 'm'){ doc.moveTo(c[0], c[1]); hay = true; }
+          else if(op === 'l') doc.lineTo(c[0], c[1]);
+          else if(op === 'c') doc.curveTo(c[0], c[1], c[2], c[3], c[4], c[5]);
+          else if(op === 'h') doc.close(); // en la API de jsPDF, «close» es la h (closePath es del lienzo)
+        });
+        if(hay) doc.fill();
+      });
+    });
+  }
 }
 
 $('btn_corel').onclick = async () => {
@@ -4645,8 +4769,8 @@ function previewFitK(){
 }
 function rescale(){
   const k = previewFitK() * previewZoom;
-  // con un nombre por unidad, debajo de la hoja van las de la lista
-  const N = pages[cur] && nombresDeHoja(pages[cur]), extra = N ? modeloNombres(N).hojas.length : 0;
+  // con un nombre por unidad, debajo de la hoja van las de la lista y las de los nombres en curvas
+  const N = scriptCargado && pages[cur] && nombresDeHoja(pages[cur]), extra = N ? modeloNombres(N).hojas.length + hojasCurvasDe(N) : 0;
   const alto = 1123 * (1 + extra) + 24 * extra;
   $('preview').style.height = alto + 'px';
   $('sizer').style.width = (794*k) + 'px';
@@ -5588,6 +5712,26 @@ function hojasDeNombres(altos){
     }
     hojas.push(cols);
   }
+  return hojas;
+}
+/* la hoja de los nombres en curvas, lista para imprimir (pedido de Rodrigo del 07/12/2026): A4 a medida real, uno
+   abajo del otro en el orden de la lista, con PLANCHA_SEP_CM de aire entre uno y otro. Va después de la lista (la que
+   revisa el cliente). CURVAS_HOJA: el A4 y sus márgenes, en cm (arriba queda el renglón que dice qué es).
+   tams: ancho y alto de cada nombre en cm (null: no se pudo pasar a curvas, no va). Uno más ancho que el área se
+   achica para que entre (k < 1, y se avisa). Devuelve las hojas: en cada una, sus nombres (i en la lista, k, y: dónde
+   empieza, en cm desde arriba del área, y h: su alto ya achicado) */
+const CURVAS_HOJA = { w: 21, h: 29.7, margen: 1.2, arriba: 2.2, abajo: 1 };
+function hojasDeCurvas(tams, ancho, alto, sep){
+  const hojas = [];
+  let hoja = null, y = 0;
+  tams.forEach((t, i) => {
+    if(!t || !(t.w > 0) || !(t.h > 0)) return;
+    const k = t.w > ancho ? ancho / t.w : 1, h = t.h * k;
+    if(!hoja || (hoja.length && y + sep + h > alto)){ hoja = []; hojas.push(hoja); y = 0; }
+    else if(hoja.length) y += sep;
+    hoja.push({ i, k, y: +y.toFixed(4), h: +h.toFixed(4) });
+    y += h;
+  });
   return hojas;
 }
 /* la cantidad del pedido escrita en la ficha («20», «20 u.», «1.000 unidades»); 0 si no hay un número */
