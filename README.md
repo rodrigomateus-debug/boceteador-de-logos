@@ -688,7 +688,7 @@ abierto. Si aparece un proveedor nuevo con fotos en otro dominio, se suma a
 `HOSTS_FOTOS`. No necesita variables.
 
 Pruebas: `node test_shop.mjs`, `node test_medir_producto.mjs`, `node test_medidas.mjs`,
-`node test_tecnicas.mjs` y `node test_nombres.mjs`.
+`node test_tecnicas.mjs`, `node test_nombres.mjs` y `node test_hub.mjs`.
 
 ## PDF editable para CorelDRAW
 
@@ -825,6 +825,24 @@ mergea a `main`. **Nada sube solo de una rama a la otra.** Cada push a una
 rama actualiza su URL en segundos (cualquier rama nueva también tiene la suya,
 `<rama>.formas-bocetos-con-logo.pages.dev`), y si se usan pull requests
 Cloudflare comenta en el PR la URL para revisarlo antes de mergear.
+
+## Adentro del Formas Hub
+
+El Hub (hub.formas.ar) abre `generador-bocetos.html` en un iframe para hacer o repetir
+el boceto de un pedido: con `#hub`, el generador entero; con `#hub-hoja`, solo la
+ficha, mientras el Hub cambia el PDV, la cantidad y las observaciones. Se hablan por
+`postMessage` (bloque «Dentro del Formas Hub» del archivo): `hub-cargar` abre un boceto
+guardado o lo lee de su PDF y pone los datos del pedido, `hub-campos` cambia campos y
+`hub-guardar` devuelve el PDF y los datos para volver a abrirlo. Solo se escucha a
+hub.formas.ar (y a localhost, para probar). Ahí adentro no se ven las plantillas ni los
+botones de imprimir, y no se guarda borrador en el navegador.
+
+**Leer un boceto viejo.** `leerFichaPdf` rearma la ficha desde el PDF (editable o impreso
+desde acá): los textos por el lugar de los títulos, la foto y el logo de las imágenes del
+archivo, los colores y las barras de la hoja dibujada. No abre, y dice por qué, los que
+tienen el texto en curvas (Corel, Illustrator), los de otro diseño, los que llevan una
+lista de nombres y los que tienen más de una medida en la misma hoja. Prueba:
+`node test_hub.mjs`.
 
 ## App publicada
 
