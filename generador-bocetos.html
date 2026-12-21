@@ -818,6 +818,11 @@ iframe#preview{width:794px; height:1123px; border:none; display:block; backgroun
 #bocetoModal .adjRow button{border:none; background:none; color:#EF7958; font-weight:700; cursor:pointer; font-size:15px; line-height:1; padding:0 4px}
 .or-sep{text-align:center; font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin:8px 0 2px}
 
+
+/* adentro del Formas Hub: guardar, el PDF y los bocetos anteriores los maneja el Hub */
+.enHub #topActions, .enHub #fsPlantillas, .enHub #accSalida, .enHub #btn_corel, .enHub #accSalida ~ .hint{display:none !important}
+.enHubHoja .panel{display:none !important}
+.enHubHoja .app{display:block !important}
 </style>
 </head>
 <body>
@@ -998,7 +1003,7 @@ html,body{margin:0;padding:0;background:#EDEDF2}
     <div class="sub">your brand loved</div>
     <h1>Generador de bocetos</h1>
     <p class="hint" style="margin:4px 0 16px">Completá los campos — la hoja se actualiza sola. Lo que dejes vacío queda en blanco.</p>
-    <div class="topActions">
+    <div class="topActions" id="topActions">
       <button type="button" class="nuevo" id="btn_nuevo">＋ Nuevo boceto</button>
       <button type="button" class="limpiar" id="btn_limpiar">Limpiar</button>
     </div>
@@ -1006,7 +1011,7 @@ html,body{margin:0;padding:0;background:#EDEDF2}
     <div class="pageTabs" id="pageTabs"></div>
     <div id="hojasNote" hidden style="margin:-4px 0 12px; padding:8px 11px; border-radius:10px; background:#F1FBE4; border:1px solid #C5ED93; color:#2B5A0B; font-size:12px; font-weight:600; line-height:1.4"></div>
 
-    <fieldset>
+    <fieldset id="fsPlantillas">
       <legend>Plantillas</legend>
       <input type="text" id="tplSearch" placeholder="🔎 Buscar plantilla…" autocomplete="off">
       <select id="tplSelect" hidden><option value="">Elegí una plantilla guardada…</option></select>
@@ -1145,7 +1150,7 @@ html,body{margin:0;padding:0;background:#EDEDF2}
       <button type="button" class="addColor" id="addColor">＋ Agregar color</button>
     </fieldset>
 
-    <div class="actions">
+    <div class="actions" id="accSalida">
       <button class="btn primary" id="btn_print">Imprimir / PDF</button>
       <button class="btn ghost" id="btn_download">Descargar HTML</button>
     </div>
@@ -1786,6 +1791,8 @@ html,body{margin:0;padding:0;background:#EDEDF2}
 
 <script>
 const TPL = document.getElementById('tpl').innerHTML;
+/* abierto adentro del Formas Hub (iframe): 'todo', 'hoja' (solo la ficha) o '' */
+const HUB = window.parent === window ? '' : location.hash === '#hub' ? 'todo' : location.hash === '#hub-hoja' ? 'hoja' : '';
 const accent = '#8EE021';              // acento oficial de la ficha (fijo)
 let codeMode = 'hex';                  // compartido: cómo se muestran los códigos de color
 let color2 = false;                    // compartido: si el producto lleva color secundario
@@ -2242,6 +2249,7 @@ function render(){
 
 /* --- persistencia local --- */
 function save(){
+  if(HUB) return; // adentro del Hub cada boceto es de su pedido: no hay borrador del navegador
   try{
     const data = {codeMode, color2, pages: pages.map(p => p.fotoPrevia ? Object.assign({}, p, { fotoPrevia: null }) : p), cur};
     SHARED_FIELDS.forEach(id => data[id] = $(id).value);
@@ -2249,7 +2257,7 @@ function save(){
   }catch(e){}
 }
 function restore(){
-  if(location.hash === '#nuevo') return; // pestaña "Nuevo boceto": arranca vacía
+  if(HUB || location.hash === '#nuevo') return; // pestaña "Nuevo boceto": arranca vacía
   try{
     const data = JSON.parse(localStorage.getItem('boceto-formas')||'{}');
     SHARED_FIELDS.forEach(id => { if(data[id]!==undefined) $(id).value = data[id]; });
@@ -4382,6 +4390,20 @@ function registerPdfFonts(doc){
   }catch(e){ fontsReady = false; } // sin fuentes propias, cae a Helvetica
 }
 
+/* la foto recortada a la proporción del recuadro, como se ve en la ficha con «Llenar» (en el Hub el PDF es la ficha final) */
+function recortada(src, prop){
+  return new Promise(res => {
+    const im = new Image();
+    im.onload = () => {
+      const w = Math.min(im.naturalWidth, im.naturalHeight * prop), h = w / prop, c = document.createElement('canvas');
+      c.width = Math.round(w); c.height = Math.round(h);
+      c.getContext('2d').drawImage(im, (im.naturalWidth - w) / 2, (im.naturalHeight - h) / 2, w, h, 0, 0, c.width, c.height);
+      res(c.toDataURL('image/png'));
+    };
+    im.onerror = () => res(src);
+    im.src = src;
+  });
+}
 async function corelSheet(doc, p, num, total){
   const S = doc.internal.pageSize.getWidth() / 794; // diseño en px de la ficha → pt
   const X = v => v * S;
@@ -4452,9 +4474,11 @@ async function corelSheet(doc, p, num, total){
 
   const L = 52, R = 794 - 52, W = R - L;
   /* ---- header ---- */
-  text('YOUR BRAND LOVED', L, 48, { size: 10, bold: true, color: GREEN, ls: 2 });
+  const marcaFormas = await imgInfo((TPL.match(/<header[\s\S]*?<img src="(data:image\/png;base64,[^"]+)"/) || [])[1]);
+  if(marcaFormas) doc.addImage(marcaFormas.data, 'PNG', X(L), X(34), X(40 * marcaFormas.w / marcaFormas.h), X(40), 'formas');
+  text('YOUR BRAND LOVED', L, 84, { size: 9, bold: true, color: GREEN, ls: 2 });
   const tituloSize = fit('Boceto de producción', W - 190, 32, { font: 'display' });
-  text('Boceto de producción', L, 66, { size: tituloSize, font: 'display', color: NAVY });
+  text('Boceto de producción', L, 104, { size: tituloSize, font: 'display', color: NAVY });
   const pdv = $('f_pdv').value || '—';
   const pdvSize = fit(pdv, 190, 21, { font: 'display' });
   const bw = Math.max(tW(pdv, pdvSize, { font: 'display' }), tW('NÚMERO DE PDV', 8.5, true, 1) + 10) + 34;
@@ -4493,7 +4517,7 @@ async function corelSheet(doc, p, num, total){
   const leftW = 366, rightX = L + leftW + 24, rightW = W - leftW - 24;
   const mockH = Math.round(leftW * 1.05);
   rrect(L, y, leftW, mockH, 20, [255,255,255], BORDER, 1);
-  if(p.imgFoto) await img(p.imgFoto, L + 10, y + 10, leftW - 20, mockH - 20);
+  if(p.imgFoto) await img(HUB && p.fotoFit !== 'contain' ? await recortada(p.imgFoto, (leftW - 20) / (mockH - 20)) : p.imgFoto, L + 10, y + 10, leftW - 20, mockH - 20);
   const vpW = tW('VISTA PRINCIPAL', 9, true, 1) + 26;
   rrect(L + 14, y + 14, vpW, 20, 10, NAVY);
   text('VISTA PRINCIPAL', L + 14 + vpW/2, y + 20, { size: 9, bold: true, color: [255,255,255], align: 'center', ls: 1 });
@@ -4749,19 +4773,23 @@ async function corelSheet(doc, p, num, total){
   }
 }
 
+async function pdfFicha(){
+  capturePage();
+  await ensureJsPdf();
+  const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4', compress: true });
+  registerPdfFonts(doc);
+  for(let i = 0; i < pages.length; i++){
+    if(i) doc.addPage();
+    await corelSheet(doc, pages[i], i + 1, pages.length);
+  }
+  return doc;
+}
 $('btn_corel').onclick = async () => {
   const b = $('btn_corel');
   const t0 = b.textContent;
   b.disabled = true; b.textContent = 'Generando PDF…';
   try{
-    capturePage();
-    await ensureJsPdf();
-    const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4', compress: true });
-    registerPdfFonts(doc);
-    for(let i = 0; i < pages.length; i++){
-      if(i) doc.addPage();
-      await corelSheet(doc, pages[i], i + 1, pages.length);
-    }
+    const doc = await pdfFicha();
     doc.save(docName() + ' (editable).pdf');
   }catch(e){
     alert('No se pudo generar el PDF editable.\nVerificá la conexión a internet: el generador se descarga la primera vez.');
@@ -5398,6 +5426,293 @@ if(!$('f_fecha').value){
 FIELDS.forEach(id => $(id).addEventListener('input', render));
 loadPage(cur);
 rescale();
+
+/* --- Dentro del Formas Hub (dic 2026) ---
+   El Hub abre esta página en un iframe con #hub (el generador entero) o #hub-hoja (solo la ficha: «Repetir con cambios»)
+   y habla por postMessage:
+     hub-cargar  { datos | pdf, campos }  abre un boceto guardado (datos), uno viejo leído de su PDF, o nada, y pone los campos del pedido
+     hub-campos  { campos }               cambia campos sueltos
+     hub-guardar {}                       devuelve el PDF y los datos para volver a abrirlo
+   Cada pedido lleva un id y se contesta con hub-listo o hub-error. Solo se escucha al Hub. Acá adentro no se usa el borrador
+   del navegador: cada boceto es de su pedido. */
+const HUB_ORIGENES = /^(https:\/\/hub\.formas\.ar|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
+const HUB_CAMPOS = ['f_pdv','f_fecha','f_cliente','f_ejecutivo','f_producto','f_cantidad','f_colorprod_nom','f_colorprod_hex','f_obsprod'];
+
+function hubCampos(c){
+  c = c || {};
+  HUB_CAMPOS.forEach(id => {
+    if(c[id] === undefined || c[id] === null) return;
+    const el = $(id), v = String(c[id]);
+    // los ejecutivos del Hub que no están en la lista de acá se agregan: si no, el campo quedaría en blanco
+    if(el.tagName === 'SELECT' && v && ![...el.options].some(o => o.value === v)) el.add(new Option(v, v));
+    el.value = v;
+  });
+  if(c.f_pdv) $('f_pdv').readOnly = true; // el PDV es el del pedido
+  if(Array.isArray(c.obslogo)){ // una observación por hoja
+    capturePage();
+    c.obslogo.forEach((t, i) => { if(pages[i]) pages[i].fields.f_obslogo = String(t || ''); });
+    $('f_obslogo').value = pages[cur].fields.f_obslogo || '';
+  }
+  render();
+}
+function hubResumen(){
+  capturePage();
+  const S = id => $(id).value;
+  return {
+    pdv: S('f_pdv'), fecha: S('f_fecha'), cliente: S('f_cliente'), ejecutivo: S('f_ejecutivo'), producto: S('f_producto').replace(/\s+/g, ' ').trim(),
+    cantidad: S('f_cantidad'), color: [S('f_colorprod_nom'), color2 ? S('f_colorprod2_nom') : ''].filter(Boolean).join(' y '), obsprod: S('f_obsprod'),
+    hojas: pages.map(p => ({
+      medida: [p.fields.f_medida_w, p.fields.f_medida_h].filter(Boolean).join(' × '), tecnica: p.fields.f_tecnica || '', posicion: p.fields.f_posicion || '',
+      obslogo: p.fields.f_obslogo || '', logo: p.imgLogo || null, foto: !!p.imgFoto,
+      fondo: slotOscuro(p) ? SLOT_OSCURO : p.logoBg === 'light' ? '#F1F1F6' : S('f_colorprod_hex'),
+      colores: p.engraved ? 'Grabado' : p.fullColor ? 'Full color' : (p.printColors || []).map(c => c.nom || c.hex).filter(Boolean).join(', '),
+      nombres: !!nombresDeHoja(p),
+    })),
+  };
+}
+async function hubAbrir(m){
+  let avisos = [];
+  if(m.datos || m.pdf){
+    let d = m.datos;
+    if(!d){ const r = await leerFichaPdf(m.pdf); d = r.datos; avisos = r.avisos; }
+    if(d.archivos) await guardarArchivosDe(d);
+    // el ejecutivo de antes puede no estar en la lista
+    if(d.f_ejecutivo && ![...$('f_ejecutivo').options].some(o => o.value === d.f_ejecutivo)) $('f_ejecutivo').add(new Option(d.f_ejecutivo, d.f_ejecutivo));
+    applySnapshot(d);
+  }
+  hubCampos(m.campos);
+  return { resumen: hubResumen(), avisos };
+}
+async function hubGuardar(){
+  const resumen = hubResumen();
+  const doc = await pdfFicha();
+  const d = snapshot();
+  d.pages.forEach(p => { p.fotoPrevia = null; });
+  return { nombre: docName() + '.pdf', pdf: doc.output('arraybuffer'), datos: JSON.stringify(await conArchivos(d)), resumen };
+}
+if(HUB){
+  document.documentElement.classList.add('enHub');
+  if(HUB === 'hoja') document.documentElement.classList.add('enHubHoja');
+  let cola = Promise.resolve(); // de a uno: guardar espera a que termine de abrir
+  addEventListener('message', e => {
+    if(e.source !== window.parent || !HUB_ORIGENES.test(e.origin) || !e.data || typeof e.data.tipo !== 'string') return;
+    const m = e.data, hacer = { 'hub-cargar': hubAbrir, 'hub-guardar': hubGuardar, 'hub-campos': async x => { hubCampos(x.campos); return { resumen: hubResumen() }; } }[m.tipo];
+    if(!hacer) return;
+    cola = cola.then(async () => {
+      try{ const r = await hacer(m); e.source.postMessage({ tipo: 'hub-listo', id: m.id, ...r }, e.origin, r.pdf ? [r.pdf] : []); }
+      catch(err){
+        const cdn = err && err.message === 'cdn';
+        e.source.postMessage({ tipo: 'hub-error', id: m.id, error: cdn ? 'No se pudieron bajar las herramientas del Boceteador: revisá la conexión y probá de nuevo.' : (err && err.message) || String(err), ilegible: !!(err && err.ilegible) }, e.origin);
+      }
+    });
+  });
+  // sin datos adentro: solo avisa que ya puede escuchar
+  addEventListener('load', () => { rescale(); window.parent.postMessage({ tipo: 'hub-abierto' }, '*'); });
+}
+
+/* --- Leer una ficha ya hecha (PDF editable o impresa desde acá) para repetirla ---
+   Los textos se ubican por los títulos de la ficha; la foto y el logo son las imágenes que lleva adentro; los colores y las
+   barras de medida se miran en la hoja dibujada. Si no se entiende algo que no se puede inventar (medida, foto), no se abre. */
+const FICHA_TITULOS = ['NUMERODEPDV','CLIENTE','EJECUTIVO','FECHA','PRODUCTO','CANTIDAD','COLORPRODUCTO','LOGOAIMPRIMIR','OBSERVACIONESDELPRODUCTO','OBSERVACIONESDELLOGO',
+  'MEDIDASDELLOGO','MEDIDADELLOGO','TECNICA','POSICION','COLORDEIMPRESION','VISTAPRINCIPAL','DOCUMENTOINTERNO'];
+/* items: textos horizontales [{ s, x, y, w, h }] en px de la ficha (794 de ancho), y = línea de base hacia abajo */
+function leerTextosFicha(items){
+  const W = 794, plano = s => s.replace(/\s+/g, '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const R = [];
+  items.filter(i => i.s.trim()).sort((a, b) => Math.abs(a.y - b.y) > 2.7 ? a.y - b.y : a.x - b.x).forEach(i => {
+    const u = R.find(r => Math.abs(r.y - i.y) <= 2.7 && i.x - (r.x + r.w) < 12 && i.x >= r.x - 1.3 && Math.abs(r.h - i.h) < 2.7);
+    if(!u){ R.push({ ...i }); return; }
+    u.s += (i.x - (u.x + u.w) > 1.3 && !/\s$/.test(u.s) ? ' ' : '') + i.s; u.w = Math.max(u.w, i.x + i.w - u.x);
+  });
+  const T = {};
+  R.forEach(r => { const n = plano(r.s); if(FICHA_TITULOS.includes(n) && !T[n]) T[n] = r; });
+  T.MEDIDASDELLOGO = T.MEDIDASDELLOGO || T.MEDIDADELLOGO;
+  const falta = ['NUMERODEPDV','CLIENTE','PRODUCTO','CANTIDAD','LOGOAIMPRIMIR','MEDIDASDELLOGO','TECNICA','POSICION','COLORDEIMPRESION'].filter(k => !T[k]);
+  if(falta.length) return null;
+  const titulos = new Set(Object.values(T)), y = n => T[n] ? T[n].y : 1e9, x = n => T[n] ? T[n].x : 1e9;
+  const limpio = s => { s = s.replace(/\s+/g, ' ').trim(); return s === '—' ? '' : s; };
+  const debajo = (n, x1, x2, y2) => T[n] ? R.filter(r => !titulos.has(r) && r.y > T[n].y + 4 && r.y < y2 && r.x >= x1 - 4 && r.x < x2) : [];
+  const txt = l => limpio(l.map(r => r.s).join(' '));
+  const alLado = (n, abajo) => R.filter(r => !titulos.has(r) && r.x > T[n].x + T[n].w - 3 && r.y > T[n].y - 9 && r.y < T[n].y + abajo);
+  const vista = Math.min(y('VISTAPRINCIPAL'), y('PRODUCTO')) - 11, medio = x('PRODUCTO') - 12, barra = y('MEDIDASDELLOGO') - 11, fin = y('DOCUMENTOINTERNO') - 7;
+  const medida = txt(debajo('MEDIDASDELLOGO', x('MEDIDASDELLOGO'), x('TECNICA') - 5, fin)), med = medida.split('×').map(limpio);
+  const colores = T.COLORPRODUCTO ? alLado('COLORPRODUCTO', y('LOGOAIMPRIMIR') - y('COLORPRODUCTO') - 6) : [];
+  const codigo = s => (s.match(/#[0-9a-f]{6}\b/i) || [])[0], pant = s => (s.match(/PANTONE\s+(.+)$/i) || [])[1];
+  const impresion = [];
+  let mas = false, engraved = false, fullColor = false;
+  debajo('COLORDEIMPRESION', x('COLORDEIMPRESION') - 3, W, fin).forEach(r => {
+    const s = limpio(r.s);
+    if(/^grabado/i.test(s)){ engraved = true; return; }
+    if(/^full color/i.test(s)){ fullColor = true; return; }
+    if(/^\+\s*\d+ más/i.test(s)){ mas = true; return; }
+    const hex = codigo(s), pt = pant(s), nom = limpio(s.replace(/·?\s*(#[0-9a-f]{6}\b|PANTONE\s+.+)$/i, ''));
+    const u = impresion[impresion.length - 1];
+    // el código va al lado del nombre o debajo; un color sin nombre es solo su código
+    if(!nom && u && !u.hex && !u.pant){ u.hex = hex || ''; u.pant = pt ? pt.trim() : ''; }
+    else impresion.push({ nom, hex: hex || '', pant: pt ? pt.trim() : '', x: r.x, y: r.y, h: r.h });
+  });
+  const pie = R.filter(r => r.y > y('DOCUMENTOINTERNO') - 6).map(r => r.s.trim());
+  return {
+    T, medida, colores, impresion: engraved ? [] : impresion, engraved, fullColor, mas,
+    modoMedida: pie.includes('L') ? 'logo' : pie.includes('P') ? 'product' : '',
+    f_pdv: txt(debajo('NUMERODEPDV', W * .6, W, y('CLIENTE') - 4).filter(r => !/^HOJA \d|NOMBRES/i.test(r.s) && r.y < T.NUMERODEPDV.y + 34)),
+    f_cliente: txt(debajo('CLIENTE', x('CLIENTE'), x('EJECUTIVO') - 5, vista)), f_ejecutivo: txt(debajo('EJECUTIVO', x('EJECUTIVO'), x('FECHA') - 5, vista)),
+    f_fecha: txt(debajo('FECHA', x('FECHA'), W, vista)), f_producto: txt(debajo('PRODUCTO', x('PRODUCTO'), W, y('CANTIDAD') - 7)),
+    f_cantidad: txt(alLado('CANTIDAD', 9)), f_obsprod: txt(debajo('OBSERVACIONESDELPRODUCTO', 0, medio, barra)),
+    fields: { f_medida_w: med[0] || '', f_medida_h: med.slice(1).join(' × '), f_obslogo: txt(debajo('OBSERVACIONESDELLOGO', medio, W, barra)),
+      f_tecnica: txt(debajo('TECNICA', x('TECNICA'), x('POSICION') - 5, fin)), f_posicion: txt(debajo('POSICION', x('POSICION'), x('COLORDEIMPRESION') - 5, fin)) },
+  };
+}
+const ilegible = t => Object.assign(new Error(t), { ilegible: true });
+/* las imágenes de la página, con su lugar en px de la ficha */
+async function imagenesPdf(page, vp){
+  const O = window.pdfjsLib.OPS, ops = await page.getOperatorList(), U = window.pdfjsLib.Util, out = [], pila = [];
+  let m = vp.transform;
+  for(let i = 0; i < ops.fnArray.length; i++){
+    const f = ops.fnArray[i], a = ops.argsArray[i];
+    if(f === O.save || f === O.beginGroup) pila.push(m);
+    else if(f === O.restore || f === O.endGroup || f === O.paintFormXObjectEnd) m = pila.pop() || m;
+    else if(f === O.transform) m = U.transform(m, a);
+    else if(f === O.paintFormXObjectBegin){ pila.push(m); if(a[0]) m = U.transform(m, a[0]); }
+    else if(f === O.paintImageXObject){
+      const [x1, y1] = U.applyTransform([0, 0], m), [x2, y2] = U.applyTransform([1, 1], m);
+      out.push({ id: a[0], x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) });
+    }
+  }
+  return out;
+}
+function imagenAUrl(page, id){
+  const de = id.startsWith('g_') ? page.commonObjs : page.objs;
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => rej(ilegible('No se pudo sacar una imagen del PDF.')), 15000);
+    de.get(id, im => {
+      clearTimeout(t);
+      try{
+        const c = document.createElement('canvas'), n = im.width * im.height;
+        c.width = im.width; c.height = im.height;
+        const g = c.getContext('2d');
+        if(im.bitmap) g.drawImage(im.bitmap, 0, 0);
+        else {
+          const out = g.createImageData(im.width, im.height), s = im.data, o = out.data, k = s.length >= n * 4 ? 4 : s.length >= n * 3 ? 3 : 0;
+          if(k) for(let i = 0; i < n; i++){ o[i*4] = s[i*k]; o[i*4+1] = s[i*k+1]; o[i*4+2] = s[i*k+2]; o[i*4+3] = k === 4 ? s[i*4+3] : 255; }
+          else { // blanco y negro, un bit por punto
+            const fila = (im.width + 7) >> 3;
+            for(let i = 0; i < n; i++){ const px = i % im.width, v = (s[((i / im.width) | 0) * fila + (px >> 3)] >> (7 - (px & 7))) & 1 ? 255 : 0; o[i*4] = o[i*4+1] = o[i*4+2] = v; o[i*4+3] = 255; }
+          }
+          g.putImageData(out, 0, 0);
+        }
+        res(c.toDataURL('image/png'));
+      }catch(e){ rej(e); }
+    });
+  });
+}
+async function leerFichaPdf(buf){
+  await ensurePdfJs();
+  let pdf;
+  try{ pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(buf), isOffscreenCanvasSupported: false }).promise; }
+  catch(e){ throw ilegible('El archivo no es un PDF que se pueda abrir.'); }
+  try{
+    const avisos = [];
+    let d = null;
+    for(let n = 1; n <= pdf.numPages; n++){
+      const page = await pdf.getPage(n), ancho = page.getViewport({ scale: 1 }).width, vp = page.getViewport({ scale: 794 / ancho });
+      const items = (await page.getTextContent()).items.filter(i => i.str && i.str.trim()).map(i => {
+        const t = window.pdfjsLib.Util.transform(vp.transform, i.transform);
+        return { s: i.str, x: t[4], y: t[5], w: i.width * vp.scale, h: Math.hypot(t[2], t[3]), rot: Math.abs(t[1]) > .5 };
+      }).filter(i => !i.rot);
+      const f = leerTextosFicha(items);
+      if(!f){
+        if(d && items.some(i => /nombres/i.test(i.s))) throw ilegible('Este boceto lleva una lista de nombres, uno por unidad: hay que armarlo en el Boceteador.');
+        // al imprimir, una ficha larga deja solo el pie en otra hoja: no es otro boceto
+        if(d && items.reduce((t, i) => t + i.s.replace(/\s/g, '').length, 0) < 60) continue;
+        throw ilegible(d ? 'Una de las hojas del PDF no es una ficha del Boceteador.' : 'Este PDF no tiene los datos como texto (pasa con los de Corel o Illustrator, o con otro diseño).');
+      }
+      const { f_medida_w: mw, f_medida_h: mh } = f.fields, esMedida = v => /^[\d.,]+\s*(cm|mm)?$/i.test(v);
+      if(mw && (!esMedida(mw) || !esMedida(mh))) throw ilegible('La medida del logo no es una sola base y altura («' + f.medida + '»): hay que armarlo en el Boceteador.');
+      if(!mw) avisos.push('El boceto anterior no dice la medida del logo.');
+      else if(/^[\d.,]+$/.test(mw)) f.fields.f_medida_w = mw + ' ' + ((mh.match(/cm|mm/i) || ['cm'])[0]); // «7 × 2,30 cm»
+      const ims = await imagenesPdf(page, vp), centro = i => [i.x + i.w / 2, i.y + i.h / 2], T = f.T, medio = T.PRODUCTO.x - 12;
+      const grande = l => l.sort((a, b) => b.w * b.h - a.w * a.h)[0];
+      const piso = T.OBSERVACIONESDELPRODUCTO ? T.OBSERVACIONESDELPRODUCTO.y : T.MEDIDASDELLOGO.y, pisoLogo = T.OBSERVACIONESDELLOGO ? T.OBSERVACIONESDELLOGO.y : T.MEDIDASDELLOGO.y;
+      const foto = grande(ims.filter(i => { const [cx, cy] = centro(i); return cx < medio && cy > T.CLIENTE.y + 30 && cy < piso && i.w > 40; }));
+      const logo = grande(ims.filter(i => { const [cx, cy] = centro(i); return cx > medio && cy > T.LOGOAIMPRIMIR.y && cy < pisoLogo && Math.max(i.w, i.h) > 15; }));
+      if(!foto) throw ilegible('No se pudo sacar la foto del PDF.');
+      // la hoja dibujada al doble, para mirar colores y barras
+      const K = 2, v2 = page.getViewport({ scale: K * 794 / ancho }), c = document.createElement('canvas');
+      c.width = v2.width; c.height = v2.height;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      await page.render({ canvasContext: g, viewport: v2 }).promise;
+      const px = g.getImageData(0, 0, c.width, c.height).data;
+      const en = (x, y) => { const i = (Math.round(y * K) * c.width + Math.round(x * K)) * 4; return [px[i], px[i+1], px[i+2]]; };
+      const aHex = q => '#' + q.map(v => (v || 0).toString(16).padStart(2, '0')).join('').toUpperCase();
+      const blanco = q => q[0] > 250 && q[1] > 250 && q[2] > 250;
+      // el cuadradito a la izquierda de un nombre de color; si es blanco solo se le ve el borde
+      const cuadradito = r => {
+        const yy = r.y - r.h * .35;
+        let der = 0, izq = 0;
+        for(let k = 3; k < 42; k += .5) if(!blanco(en(r.x - k, yy))){ if(!der) der = k; izq = k; } else if(der && k - izq > 14) break;
+        return der ? aHex(en(r.x - (der + izq) / 2, yy)) : null;
+      };
+      const prod = f.colores.map(r => ({ nom: r.s.replace(/\s+/g, ' ').trim(), hex: cuadradito(r) || '#FFFFFF' }));
+      const sx = T.LOGOAIMPRIMIR.x, slotW = 742 - sx - 40;
+      let sy = T.LOGOAIMPRIMIR.y + 3; while(sy < T.LOGOAIMPRIMIR.y + 40 && blanco(en(sx + slotW / 2, sy))) sy += .5;
+      const fondo = en(sx + 5, sy + 60), igual = q => q.every((v, i) => Math.abs(v - fondo[i]) < 6), claro = Math.min(...fondo) > 225, hexProd = (logo || claro) && (prod[0] || {}).hex || aHex(fondo); // el del recuadro si no hay nombre de color o si el logo se copia con su fondo
+      const navy = q => q[0] < 40 && q[1] < 40 && q[2] > 90 && q[2] < 175;
+      const tramo = (desde, hasta, punto) => { // la barra impresa son dos mitades: un corte de hasta 3 px no la termina
+        let mejor = [0, 0], ini = null, ult = 0;
+        for(let v = desde; v <= hasta; v += .5) if(navy(punto(v))){ if(ini === null || v - ult > 3) ini = v; ult = v; if(v - ini > mejor[1] - mejor[0]) mejor = [ini, v]; }
+        return mejor;
+      };
+      let slotH = 120; // el diseño anterior tenía el recuadro de otro alto
+      if(!claro){ let v = sy + 60; while(v < sy + 200 && igual(en(sx + 5, v))) v += .5; if(v > sy + 85 && v < sy + 190) slotH = Math.round(v - sy + 4.5); // a 5 px del borde, la esquina redondeada empieza 4,5 px antes
+        if(Math.abs(slotH - 120) < 4) slotH = 120; }
+      let bw = [0, 0], bh = [0, 0];
+      for(let yy = sy + slotH + 1; yy < Math.min(sy + slotH + 45, pisoLogo - 10); yy += .5){ const t = tramo(sx - 2, sx + slotW + 2, v => en(v, yy)); if(t[1] - t[0] > bw[1] - bw[0]) bw = t; }
+      for(let xx = sx + slotW + 2; xx < 760; xx += .5){ const t = tramo(sy - 2, sy + slotH + 2, v => en(xx, v)); if(t[1] - t[0] > bh[1] - bh[0]) bh = t; }
+      const pct = (t, ini, largo) => { // el punto y medio de la línea no cuenta como corrimiento
+        const k = (t[1] - t[0]) / largo * 100, off = ((t[0] + t[1]) / 2 - ini - largo / 2) / largo * 100;
+        return t[1] - t[0] < 15 || k > 98.5 ? [100, 0] : [Math.round(k * 10) / 10, Math.abs(off) < .7 ? 0 : Math.round(off * 10) / 10];
+      };
+      // un logo que está en curvas (o recortado) no es una imagen suelta: se toma el recuadro dibujado, bien grande
+      let logoUrl;
+      if(logo) logoUrl = await imagenAUrl(page, logo.id);
+      else {
+        const Z = 8, v8 = page.getViewport({ scale: Z * 794 / ancho, offsetX: -(sx + 12) * Z, offsetY: -(sy + 12) * Z }), q = document.createElement('canvas');
+        q.width = Math.round((slotW - 24) * Z); q.height = (slotH - 24) * Z;
+        await page.render({ canvasContext: q.getContext('2d'), viewport: v8 }).promise;
+        logoUrl = q.toDataURL('image/png');
+        avisos.push('El logo se copió del PDF como imagen: mirá que se vea bien.');
+      }
+      // cada color lleva su cuadradito; un renglón sin cuadradito ni código es la aclaración del anterior
+      const impresion = [];
+      f.impresion.forEach(i => {
+        const c2 = i.hex || cuadradito(i);
+        if(!c2 && !i.pant && impresion.length){ impresion[impresion.length - 1].nom += ' · ' + i.nom; return; }
+        if(!c2) avisos.push('No se pudo leer el color de impresión «' + i.nom + '»: revisalo.');
+        impresion.push({ nom: i.nom, hex: (c2 || '#FFFFFF').toUpperCase(), pant: i.pant });
+      });
+      if(!impresion.length && !f.engraved && !f.fullColor) throw ilegible('El PDF no dice el color de impresión.');
+      const [barW, barWOff] = pct(bw, sx, slotW), [barH, barHOff] = pct(bh, sy, slotH);
+      const p = Object.assign(newPage(), {
+        imgFoto: await imagenAUrl(page, foto.id), imgLogo: logoUrl, modoMedida: f.modoMedida, fields: f.fields, engraved: f.engraved, fullColor: f.fullColor,
+        // se ve recortada si la imagen se sale del recuadro
+        fotoFit: foto.w > 368 || foto.h > 388 ? 'cover' : 'contain', logoBg: claro && aHex(fondo) !== hexProd ? 'light' : 'product', barW, barH, barWOff, barHOff,
+        printColors: impresion.length ? impresion : [{ hex: '#FFFFFF', nom: 'Blanco', pant: '' }],
+      });
+      if(f.mas) avisos.push('El boceto tenía más de tres colores de impresión y el PDF no los nombra a todos: revisalos.');
+      if(!d){
+        d = { codeMode: f.impresion.some(i => i.pant) ? 'pantone' : 'hex', color2: prod.length > 1, cur: 0, pages: [], boceto: null,
+          f_colorprod_nom: (prod[0] || {}).nom || '', f_colorprod_hex: hexProd, f_colorprod2_nom: (prod[1] || {}).nom || '', f_colorprod2_hex: (prod[1] || {}).hex || '#FFFFFF' };
+        ['f_pdv','f_fecha','f_cliente','f_ejecutivo','f_producto','f_cantidad','f_obsprod'].forEach(k => { d[k] = f[k]; });
+      }
+      d.pages.push(p);
+      page.cleanup();
+    }
+    if(!d) throw ilegible('Este PDF no es una ficha del Boceteador.');
+    return { datos: d, avisos };
+  } finally { pdf.destroy(); }
+}
+/* fin del Hub */
 
 /* ============ Modal "Cargá tu logo" ============ */
 const bocetoModal = document.getElementById('bocetoModal');
