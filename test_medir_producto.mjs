@@ -90,4 +90,18 @@ assert.deepEqual(r, { ok: false, motivo: 'fondo' });
 r = medirProductoEnFoto(foto(300, 300, (x, y) => (x >= 100 && x < 190 && y >= 160 ? kraft : null)), 300, 300, [14, 9]);
 assert.deepEqual(r, { ok: false, motivo: 'recorte' });
 
+// lo ya cargado: la línea guardada se reconoce como alto, ancho o medida libre, sin tocar línea ni cm
+const adoptar = (ruler, cm) => {
+  const state = { auto: { x: .4, y: .1, w: .2, h: .8 }, ruler: { ...ruler } }, campo = { value: String(cm) };
+  new Function('state', 'cmPerPx', 'frameRect', '$', 'escalaDeArea',
+    sacar('function adoptarRegla(', 'function contornoAjustado(') + 'adoptarRegla();')(state, () => 1, () => ({ w: 700, h: 700 }), () => campo, false);
+  assert.deepEqual(state.ruler, ruler);
+  assert.equal(state.auto.ancla.cm, cm);
+  return state.auto.ancla.lado;
+};
+assert.equal(adoptar({ x1: .63, y1: .1, x2: .63, y2: .9 }, 30), 'h');
+assert.equal(adoptar({ x1: .4, y1: .93, x2: .6, y2: .93 }, 7.5), 'w');
+assert.equal(adoptar({ x1: .4, y1: .1, x2: .6, y2: .9 }, 31), 'l');   // diagonal
+assert.equal(adoptar({ x1: .45, y1: .2, x2: .45, y2: .5 }, 11), 'l'); // una parte del producto
+
 console.log('ok');

@@ -227,6 +227,7 @@ iframe#preview{width:794px; height:1123px; border:none; display:block; backgroun
 #bocetoModal #ruler{position:absolute;inset:0;pointer-events:none;z-index:7}
 #bocetoModal #rulerLine{position:absolute;height:14px;margin-top:-7px;transform-origin:0 50%;pointer-events:auto;cursor:move}
 #bocetoModal #rulerLine::before{content:"";position:absolute;left:0;right:0;top:50%;margin-top:-1.25px;height:2.5px;background:var(--formas-navy)}
+#bocetoModal #rulerLine::before,#bocetoModal #rulerLine i{box-shadow:0 0 0 1px rgba(255,255,255,.85)} /* se ve también sobre un producto oscuro */
 #bocetoModal #rulerLine i{position:absolute;top:1px;width:2.5px;height:12px;background:var(--formas-navy)}
 #bocetoModal #rulerLine i:first-child{left:0}#rulerLine i:last-child{right:0}
 #bocetoModal .ruler-handle{position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;border:3.5px solid var(--formas-navy);translate:-50% -50%;pointer-events:auto;cursor:grab;box-shadow:0 1px 5px rgba(11,11,35,.35);touch-action:none}
@@ -274,6 +275,15 @@ iframe#preview{width:794px; height:1123px; border:none; display:block; backgroun
 #bocetoModal .sw-prod{border:1.5px dashed var(--medida)}
 #bocetoModal .sw-area{border:2px solid var(--sheet-accent);background:color-mix(in srgb, var(--sheet-accent) 30%, transparent)}
 #bocetoModal .medRow{align-items:flex-end;gap:8px}
+#bocetoModal .ladoSel{flex:none;display:flex;height:42px;border:1.5px solid var(--border);border-radius:10px;overflow:hidden;background:#fff}
+#bocetoModal .ladoSel button{border:none;background:none;padding:0 11px;font:inherit;font-size:13px;font-weight:700;color:var(--text-muted);cursor:pointer}
+#bocetoModal .ladoSel button[aria-pressed="true"]{background:var(--formas-navy);color:#fff}
+#bocetoModal .ladoSel button:focus-visible{outline:2px solid var(--formas-navy);outline-offset:-4px}
+#bocetoModal .ladoSel button[aria-pressed="true"]:focus-visible{outline-color:#fff}
+#bocetoModal .ladoSel button:disabled{opacity:.4;cursor:default}
+#bocetoModal .ladoSel + .medCampo{margin:0}
+#bocetoModal .medOtro{margin-top:8px;font-size:12.5px;color:var(--text-muted)}
+#bocetoModal .medOtro b{color:var(--formas-navy)}
 #bocetoModal .medRow .lockBtn{margin-bottom:0;height:42px}
 #bocetoModal .lockBtn:disabled{opacity:.4;cursor:default}
 #bocetoModal .miniLbl{display:block;font-size:11px;font-weight:700;color:var(--text-muted);margin:0 0 3px 2px}
@@ -1492,11 +1502,13 @@ html,body{margin:0;padding:0;background:#EDEDF2}
               </span>
             </div>
             <div class="medRow" id="medRow">
-              <label class="medCampo"><span class="pre">ancho</span><input type="text" inputmode="decimal" id="prodAncho" autocomplete="off" aria-label="Ancho real del producto"><span class="suf">cm</span></label>
-              <button type="button" class="lockBtn" id="prodLockBtn" aria-pressed="false" disabled>🔗</button>
-              <label class="medCampo"><span class="pre">alto</span><input type="text" inputmode="decimal" id="prodAlto" autocomplete="off" aria-label="Alto real del producto"><span class="suf">cm</span></label>
+              <div class="ladoSel" id="prodLado" role="group" aria-label="Qué lado del producto se mide">
+                <button type="button" data-lado="h" aria-pressed="true">Alto</button><button type="button" data-lado="w" aria-pressed="false">Ancho</button><button type="button" data-lado="l" aria-pressed="false" title="Una línea en cualquier sentido, también en diagonal: llevá sus puntas a lo que sepas cuánto mide">Libre</button>
+              </div>
+              <label class="medCampo"><input type="text" inputmode="decimal" id="prodMedida" autocomplete="off" aria-label="Alto real del producto"><span class="suf">cm</span></label>
             </div>
-            <div class="medFalta" id="medFalta" hidden>↑ Anotá cuánto mide el producto de <b>ancho</b> o de <b>alto</b> (con uno alcanza) y llevá el recuadro azul a sus bordes.</div>
+            <div class="medOtro" id="medOtro" hidden><span id="medOtroLbl">Ancho</span> <b id="medOtroTxt"></b> · sale solo de la foto</div>
+            <div class="medFalta" id="medFalta" hidden>↑ Anotá <span id="medFaltaTxt"></span></div>
             <input type="hidden" id="prodMedidas"><!-- la de la descripción del shop (o la guardada): la referencia -->
             <div class="refMedida" id="refMedida" hidden><span id="refMedidaLbl">Proveedor</span> <b id="refMedidaTxt" title="ancho × alto"></b> <i id="refMedidaEstado" hidden></i></div>
             <div class="note" id="autoMedNote" hidden><span id="autoMedIco">📐</span> <span id="autoMedTxt"></span></div>
@@ -6028,7 +6040,8 @@ function render(){
   }
 
   syncRulerBtn();
-  if(false){ // la regla queda solo por dentro (da la escala): lo que se ve y se ajusta es el recuadro del producto
+  /* la línea se ve solo con la medida libre; con el alto o el ancho queda por dentro (el recuadro ya lo muestra) */
+  if(state.auto && state.ruler && ladoMedida() === 'l' && state.mode === 'product' && state.rulerVisible && !frame.hidden){
     $('ruler').hidden = false;
     const rl = state.ruler;
     const p1 = {x:rl.x1*FW, y:rl.y1*FH}, p2 = {x:rl.x2*FW, y:rl.y2*FH};
@@ -6051,16 +6064,11 @@ function render(){
     Object.assign($('autoRect').style,{left:A.x*100+'%',top:A.y*100+'%',width:A.w*100+'%',height:A.h*100+'%'});
     $('autoRect').classList.toggle('label-in', A.y < 0.06);
     const kA = cmPerPx();
-    $('autoRectLbl').textContent = '📏 Medida del producto · ' + (kA ? fmtPair(A.w*FW*kA, A.h*FH*kA) : 'anotá su ancho o su alto');
+    $('autoRectLbl').textContent = '📏 Medida del producto · ' + (kA ? fmtPair(A.w*FW*kA, A.h*FH*kA) : ({ w:'anotá su ancho', h:'anotá su alto', l:'anotá la línea' })[ladoMedida()]);
   }
   $('autoMedirBtn').disabled = frame.hidden;
-  syncProdLock();
   const refM = medidasDeTexto($('prodMedidas').value, 'cm'), kM = A ? cmPerPx() : null;
-  if(A && kM){
-    const f2 = v => String(Math.round(v*100)/100).replace('.', ',');
-    if(document.activeElement !== $('prodAncho')) $('prodAncho').value = f2(A.w*FW*kM);
-    if(document.activeElement !== $('prodAlto')) $('prodAlto').value = f2(A.h*FH*kM);
-  }
+  syncMedida(kM);
   $('refMedida').hidden = !refM.length;
   if(refM.length){
     $('refMedidaTxt').textContent = textoMedidas(refM);
@@ -6111,7 +6119,7 @@ function render(){
   $('logoWcm').classList.toggle('need', state.mode === 'logo' && !!L2 && !(L2.cmW > 0));
   $('logoHcm').classList.toggle('need', state.mode === 'logo' && !!L2 && !(L2.cmH > 0));
   const faltaEscala = state.mode === 'product' && !frame.hidden && !cmPerPx();
-  $('prodAncho').classList.toggle('need', faltaEscala); $('prodAlto').classList.toggle('need', faltaEscala);
+  $('prodMedida').classList.toggle('need', faltaEscala && !escalaDeArea);
   $('medFalta').hidden = !faltaEscala || escalaDeArea;
   /* foto de 360°: la escala es el área del proveedor; el ancho y el alto del producto no hacen falta */
   $('medRow').hidden = escalaDeArea && !frame.hidden;
@@ -6239,7 +6247,7 @@ function loadPhotoSrc(url, name, opts){
     $('rulerCm').value = ''; escalaDeArea = false; state.zonaSug = null; // la escala y el área eran de la foto anterior
     state.rulerVisible = true;
     state.auto = null; $('autoMedNote').hidden = true; // la medición automática era de la foto anterior
-    if(!medidaEditada){ $('prodAncho').value = ''; $('prodAlto').value = ''; }
+    if(!medidaEditada || ladoElegido === 'l') limpiarMedidaProducto(); // lo anotado a mano sirve para otra foto del mismo producto
     ultimaMedicion = null; $('areaNote').hidden = true;
     $('rulerToggle').disabled = false;
     syncRulerBtn();
@@ -6320,7 +6328,7 @@ function syncRulerBtn(){
   $('rulerToggle').title = state.rulerVisible ? 'Ocultar la medida en la foto' : 'Ver la medida en la foto';
   $('rulerToggle').disabled = !state.auto; $('rulerToggle').hidden = !state.auto; // sin recuadro (foto de 360°) no hay medida que ocultar
   $('rulerLbl').hidden = true; $('rulerCmField').hidden = true;
-  $('medInfo').title = 'El recuadro azul punteado es el producto (no el área de impresión, que es la verde del paso 2). Escribí su ancho o su alto: el primer número da la escala (si te equivocaste, escribí el bueno en el mismo campo y se corrige) y el otro adapta el recuadro de ese lado. Después llevalo a los bordes del producto con las manijas o movelo agarrando la línea: con 🔗 mantiene la forma y la medida, y se ajusta la escala.';
+  $('medInfo').title = 'El recuadro azul punteado es el producto (no el área de impresión, que es la verde del paso 2). Anotá una sola medida: el alto, el ancho o, con «Libre», una línea en cualquier sentido (también en diagonal). Da la escala, y el resto sale de la foto. Llevá el recuadro a los bordes del producto con las manijas, o movelo agarrando la línea: lo que anotaste no cambia de medida.';
 }
 $('rulerCm').addEventListener('input', () => {
   /* si se borra la medida en pleno dibujo, el modo dibujo se cancela;
@@ -6588,8 +6596,20 @@ function recalibrarContorno(){
   /* la escala la da un lado del contorno con su medida real: el que se corrigió a mano o, si no,
      el lado largo con la medida de la descripción */
   const an = A.ancla || (A.desc ? { lado: vertical ? 'h' : 'w', cm: Math.max(A.desc.w, A.desc.h) } : null);
+  if(an && an.lado === 'l'){ $('rulerCm').value = String(an.cm); return; } // medida libre: la línea está donde la pusieron
   if(an){ state.ruler = reglaAlLado(A, an.lado === 'h'); $('rulerCm').value = String(an.cm); }
   else if(k){ state.ruler = reglaAlLado(A, vertical); $('rulerCm').value = String(Math.round((vertical ? A.h*FH : A.w*FW)*k*100)/100); } // misma escala
+}
+/* lo ya cargado (medidas guardadas y plantillas) trae una línea y sus cm. Se abre con esa misma escala: si la
+   línea es el alto o el ancho del recuadro, es ese lado; si no (una regla puesta a mano), es una medida libre */
+function adoptarRegla(){
+  const A = state.auto, k = cmPerPx(), R = state.ruler;
+  if(!A || !k || A.ancla || escalaDeArea) return;
+  const {w:FW,h:FH} = frameRect(), dx = Math.abs(R.x2 - R.x1)*FW, dy = Math.abs(R.y2 - R.y1)*FH;
+  const es = (largo, desvio, lado) => desvio < 0.5 && Math.abs(largo - lado) <= lado*0.002;
+  const lado = es(dy, dx, A.h*FH) ? 'h' : es(dx, dy, A.w*FW) ? 'w' : 'l';
+  A.ancla = { lado, cm: parseFloat($('rulerCm').value) };
+  if(lado === 'l') A.ancla.escrita = true;
 }
 function contornoAjustado(){
   const A = state.auto, k = cmPerPx();
@@ -6613,10 +6633,13 @@ function asegurarRecuadro(){
       r = { x:m.caja.x0/m.W, y:m.caja.y0/m.H, w:(m.caja.x1 - m.caja.x0)/m.W, h:(m.caja.y1 - m.caja.y0)/m.H };
   }catch(e){}
   state.auto = Object.assign(r || { x:.2, y:.2, w:.6, h:.6 }, { cmW:0, cmH:0, conf:'media', desvio:0, desc:null });
-  const w = medidaEditada ? numCampo('prodAncho') : 0, h = medidaEditada ? numCampo('prodAlto') : 0;
-  if(w || h){ state.auto.ancla = h >= w ? { lado:'h', cm:h } : { lado:'w', cm:w }; recalibrarContorno(); }
+  state.auto.lado = r ? ladoMedida() : 'h'; // queda fijo: no salta de alto a ancho mientras se acomoda el recuadro
+  const lado = ladoMedida(), cm = medidaEditada && medidaProd ? medidaProd[lado] : 0;
+  if(cm){ state.auto.ancla = { lado, cm }; recalibrarContorno(); }
+  else adoptarRegla(); // una medida guardada antes de que hubiera recuadro
   state.rulerVisible = !state.logos.length; syncRulerBtn();
   render();
+  return !!r;
 }
 
 /* la regla y el contorno del producto quedan a la vista (así se ve enseguida si algo no cierra)
@@ -6625,29 +6648,70 @@ function ocultarReglaSiHayLogo(){
   if(state.logos.length && state.rulerVisible){ state.rulerVisible = false; syncRulerBtn(); }
 }
 
-/* ancho y alto del producto: con contorno, lo que mide ahora (se corrige y la escala se ajusta a
-   ese lado); sin contorno, lo que se anote para «Medir solo». La referencia es la del proveedor */
+/* la medida del producto es UNA: el alto, el ancho o una línea libre en cualquier sentido. Da la escala, y el otro lado sale del recuadro sobre
+   la foto. Va el alto, salvo que el producto sea claramente apaisado (una birome acostada: medir por su lado
+   corto multiplica el error); el que mide elige con Alto | Ancho | Libre. La referencia es la del proveedor */
 const numCampo = id => { const v = parseFloat(String($(id).value).replace(',', '.')); return v > 0 ? v : 0; };
-let medidaEditada = false; // el ancho o el alto se anotaron a mano
-const medidasProducto = () => {
-  const w = numCampo('prodAncho'), h = numCampo('prodAlto');
-  return medidaEditada && w && h ? [w, h] : medidasDeTexto($('prodMedidas').value, 'cm');
-};
+let medidaEditada = false; // la medida se anotó a mano
+let medidaProd = null;     // {w, h} en cm: lo que mide el recuadro ahora
+let ladoElegido = '';      // lo que eligió el que mide ('h' alto | 'w' ancho | 'l' línea libre)
+/* con la medida libre el recuadro puede no estar encajado: su ancho × alto no pisa el del proveedor */
+const medidasProducto = () => medidaEditada && ladoMedida() !== 'l' && medidaProd && medidaProd.w && medidaProd.h
+  ? [medidaProd.w, medidaProd.h] : medidasDeTexto($('prodMedidas').value, 'cm');
 function limpiarMedidaProducto(){
-  medidaEditada = false;
-  $('prodAncho').value = ''; $('prodAlto').value = '';
+  medidaEditada = false; medidaProd = null; ladoElegido = '';
+  $('prodMedida').value = '';
 }
-/* ancho y alto anclados (🔗), como el logo: el recuadro mantiene la forma del producto. Arranca anclado
-   cuando la proporción se conoce (la medida de la descripción); con una foto propia, suelto, para encajarlo */
-const medidaAnclada = () => !!(state.auto && state.auto.anclada);
-function syncProdLock(){
-  const b = $('prodLockBtn'), on = medidaAnclada();
-  b.disabled = !state.auto;
-  b.setAttribute('aria-pressed', String(on));
-  b.title = on ? 'Ancho y alto anclados: al agrandar o achicar el recuadro mantiene la forma del producto y la medida no cambia (cambia la escala) — clic para desanclar'
-    : 'Ancho y alto sueltos: cada lado del recuadro se mueve por su cuenta — clic para anclar';
+const ladoPorForma = (wpx, hpx) => wpx > hpx*1.25 ? 'w' : 'h';
+function ladoMedida(){
+  const A = state.auto;
+  if(A && A.ancla) return A.ancla.lado;
+  if(ladoElegido) return ladoElegido;
+  if(!A) return 'h';
+  if(A.lado) return A.lado;
+  const {w:FW,h:FH} = frameRect();
+  return ladoPorForma(A.w*FW, A.h*FH);
 }
-$('prodLockBtn').addEventListener('click', () => { if(state.auto){ state.auto.anclada = !state.auto.anclada; render(); } });
+/* el campo muestra el lado que se mide; el otro va abajo, como dato */
+function syncMedida(k){
+  const A = state.auto, {w:FW,h:FH} = frameRect(), lado = ladoMedida(), otro = lado === 'w' ? 'h' : 'w';
+  const nom = { w:'Ancho', h:'Alto', l:'Medida libre' }, libre = lado === 'l', f2 = v => String(Math.round(v*100)/100).replace('.', ',');
+  const on = !!A && !!k;
+  if(on) medidaProd = { w: Math.round(A.w*FW*k*100)/100, h: Math.round(A.h*FH*k*100)/100 };
+  $('prodLado').querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.lado === lado)); b.disabled = escalaDeArea; });
+  const el = $('prodMedida');
+  el.disabled = escalaDeArea; el.placeholder = escalaDeArea ? '—' : ''; // foto de 360°: la escala es el área
+  el.setAttribute('aria-label', libre ? 'Cuánto mide la línea' : nom[lado] + ' real del producto');
+  if(on && document.activeElement !== el) el.value = f2(valorMedida(lado, k));
+  else if(escalaDeArea) el.value = '';
+  $('medFaltaTxt').textContent = libre ? 'cuánto mide la línea y llevá sus puntas a esa parte del producto, en cualquier sentido. El resto sale solo de la foto.'
+    : 'cuánto mide el producto de ' + nom[lado].toLowerCase() + ' y llevá el recuadro azul a sus bordes. El otro lado sale solo de la foto.';
+  $('medOtro').hidden = !on;
+  if(on){ $('medOtroLbl').textContent = libre ? 'Producto' : nom[otro];
+    $('medOtroTxt').textContent = (libre ? f2(medidaProd.w) + ' × ' + f2(medidaProd.h) : f2(medidaProd[otro])) + ' cm'; }
+}
+/* cuánto mide, con la escala k, lo que se está midiendo */
+function valorMedida(lado, k){
+  const A = state.auto, R = state.ruler, {w:FW,h:FH} = frameRect();
+  const px = lado === 'l' ? Math.hypot((R.x2 - R.x1)*FW, (R.y2 - R.y1)*FH) : lado === 'w' ? A.w*FW : A.h*FH;
+  return Math.round(px*k*1e4)/1e4;
+}
+/* cambiar de lado no cambia la escala: el campo pasa a mostrar cuánto mide el otro, listo para corregirlo */
+$('prodLado').addEventListener('click', e => {
+  const b = e.target.closest('button[data-lado]'), A = state.auto;
+  if(!b || b.disabled || b.dataset.lado === ladoMedida()) return;
+  const lado = b.dataset.lado, k = cmPerPx();
+  ladoElegido = lado;
+  if(A){
+    A.lado = lado;
+    if(lado === 'l'){ state.ruler = { x1:A.x, y1:A.y + A.h, x2:A.x + A.w, y2:A.y }; state.rulerVisible = true; } // arranca en la diagonal
+    A.ancla = k ? { lado, cm: valorMedida(lado, k) } : null;
+    recalibrarContorno();
+  }
+  $('prodMedida').blur(); // para que el campo tome el número del otro lado
+  render();
+  $('prodMedida').focus();
+});
 /* agrandar o achicar sin deformar: desde la esquina (o el lado) opuesto, manda el cambio más grande */
 function resizeProporcional(s, corner, dxn, dyn, FW, FH, minPx = 20){
   const r = (s.w*FW) / (s.h*FH), c = resizeRect(s, corner, dxn, dyn, minPx/FW, minPx/FH);
@@ -6662,48 +6726,28 @@ function resizeProporcional(s, corner, dxn, dyn, FW, FH, minPx = 20){
   return { x, y, w, h };
 }
 
-/* escribir el ancho o el alto. El lado que da la escala (el primero que se anotó; si no, el largo) la corrige:
-   el recuadro queda donde está y pasa a medir eso, así un número mal puesto se arregla escribiendo el bueno
-   (antes la escala quedaba clavada en el primero y el recuadro se estiraba hasta el borde de la foto). El otro
-   lado adapta el recuadro a su medida, con la misma escala. Lo anotado a mano se respeta: al corregir la escala,
-   el otro lado (si se escribió) conserva su número. Sin escala todavía (foto propia), el primer número la da */
-function anclarMedida(lado){
-  const A = state.auto, v = numCampo(lado === 'w' ? 'prodAncho' : 'prodAlto');
-  if(!A || frame.hidden || !v) return;
-  const {w:FW,h:FH} = frameRect(), k = cmPerPx();
-  const mide = (l, kk) => (l === 'w' ? A.w*FW : A.h*FH)*kk;
-  A.tecleado = Object.assign({}, A.tecleado, { [lado]: v });
-  const ladoEsc = A.ancla ? A.ancla.lado : (A.h*FH >= A.w*FW ? 'h' : 'w');
-  if(!k || lado === ladoEsc){
-    if(k && Math.abs(mide(lado, k) - v) < 0.005) return; // no cambió
-    A.ancla = { lado, cm: v }; recalibrarContorno(); // la escala nueva; el recuadro no se mueve
-    const otro = lado === 'w' ? 'h' : 'w', vo = A.tecleado[otro], k2 = cmPerPx();
-    if(vo && k2 && Math.abs(mide(otro, k2) - vo) >= 0.005){ ajustarLado(A, otro, vo, k2); recalibrarContorno(); }
-  } else {
-    if(Math.abs(mide(lado, k) - v) < 0.005) return; // no cambió
-    if(!A.ancla) A.ancla = { lado: ladoEsc, cm: Math.round(mide(ladoEsc, k)*1e4)/1e4 }; // la misma escala
-    ajustarLado(A, lado, v, k); recalibrarContorno();
+/* escribir la medida: el recuadro queda donde está y pasa a medir eso (cambia la escala). El otro lado sale
+   de la proporción del recuadro; un número mal puesto se arregla escribiendo el bueno */
+function anclarMedida(){
+  const v = numCampo('prodMedida');
+  if(frame.hidden || escalaDeArea) return;
+  if(!v){ // vacío o no es un número: vuelve lo que mide
+    if(!cmPerPx()) medidaEditada = false;
+    else if(medidaProd) $('prodMedida').value = numTxt(valorMedida(ladoMedida(), cmPerPx()));
+    render(); return;
   }
+  const lado = ladoElegido = ladoMedida(), k = cmPerPx(); // en otra foto del mismo producto vale el mismo lado
+  if(!state.auto){ medidaProd = { [lado]: v }; asegurarRecuadro(); return; } // sin recuadro (una medida guardada vieja): lo pone con esa medida
+  const A = state.auto;
+  if(k && Math.abs(valorMedida(lado, k) - v) < 0.005){ if(A.ancla) A.ancla.escrita = true; return; } // no cambió
+  A.ancla = { lado, cm: v, escrita: true }; recalibrarContorno();
   contornoAjustado(); render();
 }
-/* lleva un lado del recuadro a una medida (desde su centro, sin salirse de la foto) */
-function ajustarLado(A, lado, v, k){
-  const {w:FW,h:FH} = frameRect();
-  if(lado === 'w'){ const w = Math.min(1, v / k / FW); A.x = clamp(A.x + (A.w - w)/2, 0, 1 - w); A.w = w; }
-  else { const h = Math.min(1, v / k / FH); A.y = clamp(A.y + (A.h - h)/2, 0, 1 - h); A.h = h; }
-}
-['prodAncho', 'prodAlto'].forEach(id => {
-  const lado = id === 'prodAncho' ? 'w' : 'h';
-  $(id).addEventListener('input', () => { medidaEditada = true; });
-  /* al entrar, el número queda seleccionado: lo que se escribe lo reemplaza (no se pega al valor calculado) */
-  $(id).addEventListener('focus', () => setTimeout(() => { if(document.activeElement === $(id)) $(id).select(); }, 0));
-  $(id).addEventListener('change', () => anclarMedida(lado));
-  $(id).addEventListener('keydown', e => {
-    if(e.key !== 'Enter') return;
-    e.preventDefault();
-    if(state.auto) anclarMedida(lado); else medirYSugerir();
-  });
-});
+$('prodMedida').addEventListener('input', () => { medidaEditada = true; });
+/* al entrar, el número queda seleccionado: lo que se escribe lo reemplaza (no se pega al valor calculado) */
+$('prodMedida').addEventListener('focus', () => setTimeout(() => { if(document.activeElement === $('prodMedida')) $('prodMedida').select(); }, 0));
+$('prodMedida').addEventListener('change', anclarMedida);
+$('prodMedida').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); anclarMedida(); } });
 
 /* el área de impresión también se escribe, como el producto: ancho y alto en la unidad elegida (cm o mm).
    Un lado cambia el área desde su centro (la escala y el producto no se tocan); con 🔗 el otro acompaña
@@ -6773,11 +6817,20 @@ function medidaZona(lado){
 function autoMedir(){
   if(frame.hidden) return null;
   const dims = medidasProducto();
-  if(dims.length < 2){
-    autoNota('mal', '📐', 'Anotá el ancho y el alto del producto y tocá «Medir solo».');
-    $('prodAncho').focus();
+  /* sin medidas del proveedor no hay proporción que buscar: el recuadro va a la silueta y conserva la medida anotada */
+  if(medidasDeTexto($('prodMedidas').value, 'cm').length < 2){
+    if(state.mode !== 'product') setMode('product');
+    if(escalaDeArea) return null;
+    const lado = ladoMedida(), ancla = state.auto && state.auto.ancla;
+    state.auto = null; ultimaMedicion = null;
+    const ok = asegurarRecuadro();
+    if(ancla){ state.auto.lado = lado; state.auto.ancla = ancla; recalibrarContorno(); }
+    if(ok) autoNota('', '', '');
+    else autoNota('mal', '⚠', 'No pude separar el producto del fondo: llevá el recuadro azul a sus bordes.');
+    render();
     return null;
   }
+  if(ladoElegido === 'l') ladoElegido = ''; // con la medida del proveedor, vuelve al alto o al ancho
   if(state.mode !== 'product') setMode('product'); // medir el producto es el modo «Sé la medida del producto»
   const r = medirImagenProducto(photo, dims, true);
   state.auto = null;
@@ -6792,10 +6845,10 @@ function autoMedir(){
     return r;
   }
   const q = r.rect;
-  const A = { x:q.x0/r.W, y:q.y0/r.H, w:(q.x1-q.x0)/r.W, h:(q.y1-q.y0)/r.H, cmW:r.cm.w, cmH:r.cm.h, conf:r.conf, desvio:r.desvio, desc:{ w:r.cm.w, h:r.cm.h }, anclada:true };
+  const A = { x:q.x0/r.W, y:q.y0/r.H, w:(q.x1-q.x0)/r.W, h:(q.y1-q.y0)/r.H, cmW:r.cm.w, cmH:r.cm.h, conf:r.conf, desvio:r.desvio, desc:{ w:r.cm.w, h:r.cm.h } };
   state.auto = A;
-  /* la regla va sobre el lado largo, justo de borde a borde (más píxeles = menos error) */
-  const vertical = (q.y1-q.y0) >= (q.x1-q.x0);
+  /* la regla va sobre el lado que se mide, justo de borde a borde */
+  const vertical = ladoMedida() === 'h';
   state.ruler = reglaAlLado(A, vertical);
   $('rulerCm').value = String(vertical ? A.cmH : A.cmW);
   state.rulerVisible = true; $('rulerToggle').disabled = false; syncRulerBtn();
@@ -7172,10 +7225,10 @@ function aplicarEscalaProveedor(f){
     state.ruler = reglaAlLado({ x:prod.x0, y:prod.y0, w:prod.x1 - prod.x0, h:prod.y1 - prod.y0 }, vertical);
     $('rulerCm').value = String(Math.round((vertical ? ph : pw)*k*100)/100);
     /* sin medidas en la descripción es la silueta (puede sumar la sombra: se ajusta con las manijas) */
-    state.auto = { x:prod.x0, y:prod.y0, w:prod.x1 - prod.x0, h:prod.y1 - prod.y0, cmW:pw*k, cmH:ph*k, conf:prod.conf || 'media', desvio:prod.desvio || 0, desc:prod.desc || null, anclada: !!prod.desc };
+    state.auto = { x:prod.x0, y:prod.y0, w:prod.x1 - prod.x0, h:prod.y1 - prod.y0, cmW:pw*k, cmH:ph*k, conf:prod.conf || 'media', desvio:prod.desvio || 0, desc:prod.desc || null };
     const mide = prod.desc ? fmtPair(pw*k, ph*k) : fmtCm((vertical ? ph : pw)*k*unitK()) + ' ' + state.unit, d = dif(k);
     if(deDesc) nota = ['', '⚠', 'El área del proveedor ' + area + ' no guarda la proporción de sus cm: la escala sale de la medida del producto.'];
-    else if(prod.desc && d > 0.04) nota = ['', '⚠', 'Con la escala del proveedor (área ' + area + ') la foto no coincide con la medida: revisá el contorno o corregí el ancho o el alto.'];
+    else if(prod.desc && d > 0.04) nota = ['', '⚠', 'Con la escala del proveedor (área ' + area + ') la foto no coincide con la medida: revisá el contorno o corregí la medida.'];
     else if(prod.desc) nota = ['', '', '']; // «✓ coincide» lo dice la medida del proveedor
     else nota = a.dudosa ? ['', '⚠', 'Ojo: el área del proveedor no guarda la proporción de sus cm; revisá el recuadro.']
       : ['', '', '']; // sin medida del proveedor para comparar: el recuadro ya dice cuánto mide
@@ -7588,9 +7641,10 @@ function guardadaNota(tipo, ico, txt, conOlvidar){
 function aplicarMedidaGuardada(g){
   if(state.mode !== 'product') setMode('product');
   const c = escalaDeArea ? null : g.contorno;
-  state.auto = c ? { x:c.x, y:c.y, w:c.w, h:c.h, cmW:0, cmH:0, conf:'alta', desvio:0, mano:true, desc: c.cm ? { w:c.cm[0], h:c.cm[1] } : null, anclada:true } : null;
+  state.auto = c ? { x:c.x, y:c.y, w:c.w, h:c.h, cmW:0, cmH:0, conf:'alta', desvio:0, mano:true, desc: c.cm ? { w:c.cm[0], h:c.cm[1] } : null } : null;
   state.ruler = { x1:g.regla.x1, y1:g.regla.y1, x2:g.regla.x2, y2:g.regla.y2 };
   $('rulerCm').value = String(g.cm);
+  adoptarRegla();
   state.rulerVisible = true; $('rulerToggle').disabled = false; syncRulerBtn();
   if(state.drawMode) exitDrawMode();
   autoNota('ok', '💾', 'Medida guardada por ' + quienCuando(g) + '.');
@@ -11830,13 +11884,12 @@ frame.addEventListener('pointerdown', e => {
   }
   if(e.target.dataset && e.target.dataset.auto && state.auto){
     const A = state.auto, k0 = cmPerPx();
-    A.tecleado = null; // se acomoda a mano: lo anotado antes ya no se sostiene solo
-    active = { mode:'auto-resize', corner:e.target.dataset.auto, startPx:px, start:{ x:A.x, y:A.y, w:A.w, h:A.h },
+    active = { mode:'auto-resize', lado: ladoMedida(), corner:e.target.dataset.auto, startPx:px, start:{ x:A.x, y:A.y, w:A.w, h:A.h },
       real: k0 ? { w: A.w*FW*k0, h: A.h*FH*k0 } : null }; // lo que mide el producto al empezar
     frame.setPointerCapture(e.pointerId); e.preventDefault(); return;
   }
   if(e.target.id === 'rh1' || e.target.id === 'rh2'){
-    active = { mode:'ruler-end', end:e.target.id, startPx:px, start:{...state.ruler} };
+    active = { mode:'ruler-end', end:e.target.id, startPx:px, start:{...state.ruler}, k: cmPerPx() };
     frame.setPointerCapture(e.pointerId); e.preventDefault(); return;
   }
   if(e.target.id === 'rulerLine' || e.target.id === 'rulerLabel' || e.target.parentElement === $('rulerLine')){
@@ -11898,6 +11951,10 @@ frame.addEventListener('pointermove', e => {
     const s = active.start;
     const k = active.end === 'rh1' ? {x:'x1',y:'y1'} : {x:'x2',y:'y2'};
     state.ruler = { ...s, [k.x]: clamp(px.x/FW,0,1), [k.y]: clamp(px.y/FH,0,1) };
+    /* con los cm anotados, la línea mide eso y cambia la escala; sin anotar, dice cuánto mide esa parte */
+    const an = state.auto && state.auto.ancla;
+    if(an && an.lado === 'l' && !an.escrita && active.k){ an.cm = valorMedida('l', active.k); $('rulerCm').value = String(an.cm); }
+
   }
   else if(active.mode === 'ruler-move'){
     const s = active.start;
@@ -11930,20 +11987,10 @@ frame.addEventListener('pointermove', e => {
   }
   else if(active.mode === 'auto-resize'){
     const A = state.auto;
-    if(A.anclada){
-      /* anclado: el recuadro conserva la forma del producto; su medida real no cambia, cambia la escala */
-      const r = resizeProporcional(active.start, active.corner, dx/FW, dy/FH, FW, FH);
-      if(r) Object.assign(A, r);
-      if(active.real){ const vertical = A.h*FH >= A.w*FW; A.ancla = vertical ? { lado:'h', cm: active.real.h } : { lado:'w', cm: active.real.w }; }
-    } else {
-      /* suelto: el lado que se mueve cambia su medida; el otro queda como estaba (en una esquina, el largo) */
-      Object.assign(A, resizeRect(active.start, active.corner, dx/FW, dy/FH, 20/FW, 20/FH));
-      if(active.real){
-        const c = active.corner, st = active.start, largoAlto = st.h*FH >= st.w*FW;
-        const fijo = /^[lr]$/.test(c) ? 'h' : /^[tb]$/.test(c) ? 'w' : (largoAlto ? 'h' : 'w');
-        A.ancla = { lado: fijo, cm: active.real[fijo] };
-      }
-    }
+    /* el recuadro se encaja libre en el producto: el lado que se mide conserva su medida real (cambia la escala)
+       y el otro es lo que da la foto */
+    Object.assign(A, resizeRect(active.start, active.corner, dx/FW, dy/FH, 20/FW, 20/FH));
+    if(active.real && active.lado !== 'l') A.ancla = { lado: active.lado, cm: active.real[active.lado] };
     recalibrarContorno(); // la escala acompaña mientras se arrastra
   }
   else if(active.mode === 'logo-move'){
@@ -12648,6 +12695,7 @@ window.__bocetoRestore = data => {
     $('rulerCm').value = data.rulerCm || '';
     $('prodMedidas').value = data.prodMedidas || ''; limpiarMedidaProducto();
     state.auto = data.auto || null; $('autoMedNote').hidden = true;
+    escalaDeArea = false;
     shopPendiente = null; // una plantilla trae su propio boceto: no se pisa con lo último traído del shop
     fotoShopActual = null;
     state.areasShop = Array.isArray(data.areasShop) ? data.areasShop : []; pintarAreas();
@@ -12671,6 +12719,7 @@ window.__bocetoRestore = data => {
     ordenarCapas();
     state.sel = state.logos.length ? clamp(data.sel >= 0 ? data.sel : 0, 0, state.logos.length-1) : -1;
     setMode(data.mode === 'product' ? 'product' : 'logo'); // en producto, sin recuadro guardado se arma uno
+    adoptarRegla(); render(); // las plantillas de antes se abren con su misma escala
     if(state.zone) exitDrawMode(); // normaliza el texto del botón de área
     syncLogoUI(); setStepStates(); render();
   };

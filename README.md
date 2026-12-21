@@ -339,27 +339,29 @@ mouse o con ↑ ↓ y Enter). Al elegirlo:
    × 12,30 cm» abajo. En el panel, cada sección lleva su muestra del mismo color. Queda a la vista junto con el área de
    impresión, para ver enseguida si algo no cierra; al cargar el logo se oculta
    solo y queda solo el área («Ver la medida» lo vuelve a mostrar).
-   **«Medida real del producto»** son dos campos, **↔ ancho × ↕ alto**, que muestran lo
-   que mide el recuadro. **El lado que da la escala** (el primero que se anota; si
-   no, el largo) **la corrige**: el recuadro queda donde está y pasa a medir eso, así
-   un número mal puesto (5 en vez de 52) se arregla escribiendo el bueno en el mismo
-   campo. **El otro lado adapta el recuadro** a su medida, con la misma escala. Lo
-   anotado a mano se respeta: al corregir la escala, el otro lado conserva su número.
-   Sin escala todavía (foto propia), el primer número la da. Al entrar a un campo, el número queda
+   **La medida del producto es una sola: el alto, el ancho o una línea libre** (se
+   elige con «Alto | Ancho | Libre»). Ese lado da la escala y **el otro sale solo de la foto** («Ancho 9 cm ·
+   sale solo de la foto»). Viene en alto, salvo que el producto sea claramente
+   apaisado (una birome acostada), que viene en ancho: medir por el lado corto
+   multiplica el error. Un número mal puesto se arregla escribiendo el bueno: el
+   recuadro queda donde está y pasa a medir eso. Cambiar de lado no cambia la
+   escala. **«Libre»** es una línea en cualquier sentido, también en diagonal: se llevan
+   sus puntas a lo que se sepa cuánto mide (una tapa, una diagonal) y se anotan los cm.
+   Sin anotar nada, dice cuánto mide esa parte. **Lo cargado antes** (medidas guardadas
+   y plantillas) se abre con su misma escala: su línea se toma como alto, ancho o, si
+   no es un lado del recuadro, como medida libre. Al entrar al campo, el número queda
    seleccionado y lo que se escribe lo reemplaza. Abajo, como referencia y en el mismo orden, **«Medida del proveedor:
    9 × 29 cm»** con «✓ coincide» o «⚠ difiere 6,9 %».
    **El recuadro se ajusta**: si el detector agarró mal los bordes (la birome de
    costado, la tapa, una sombra), se arrastran sus esquinas o lados hasta los
    bordes reales (agarrándolo de la línea punteada se mueve entero, sin cambiar
-   de tamaño). Al arrastrar, el ancho y el alto van **anclados (🔗)**: el recuadro
-   mantiene la forma del producto y la medida no cambia (cambia la escala: se está
-   encajando el producto en la foto). **Sueltos**, cada lado se mueve por su cuenta
-   y el que se mueve cambia su medida. Arranca anclado cuando la proporción se
-   conoce (la medida de la descripción) y suelto con una foto propia. Se guarda con
+   de tamaño). Al arrastrar, **el lado que se mide
+   conserva su medida** (cambia la escala) y el otro es lo que da la foto. Se guarda con
    la medida («Guardar medida y área para todos»).
    Con una **foto propia** (o si el producto no se encuentra solo) el recuadro sale
    sobre la silueta, o al medio: se lleva a los bordes del producto y se anota su
-   ancho o su alto («Medir solo» también lo busca con esas medidas). La única foto
+   alto o su ancho («Medir solo» vuelve a llevarlo a la silueta).
+   La única foto
    sin recuadro es la de 360° del proveedor, donde la escala sale de su área.
 4. en el paso 2, las áreas de la descripción del shop que no están entre las del
    proveedor (en una remera: pecho, espalda) son botones que las marcan **a medida
