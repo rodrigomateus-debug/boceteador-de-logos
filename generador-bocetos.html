@@ -821,6 +821,22 @@ iframe#preview{width:794px; height:1123px; border:none; display:block; backgroun
 
 /* adentro del Formas Hub: guardar, el PDF y los bocetos anteriores los maneja el Hub */
 .enHub #topActions, .enHub #fsPlantillas, .enHub #accSalida, .enHub #btn_corel, .enHub #accSalida ~ .hint{display:none !important}
+.enHub .panel{padding-top:16px}
+.enHub .panel > .sub, .enHub .panel > h1, .enHub .panel > h1 + .hint{display:none}
+.enHub #shopNote.ok, .enHub #shopNote.mal{border-left:none}
+.enHub #bocetoModal .medBloque, .enHub #bocetoModal .note{border-left:1px solid var(--border)}
+/* el editor ocupa todo el cuadro del Hub (que a su vez se agranda): sin otra ventana flotando adentro */
+#bocetoVolver{display:none}
+.enHub #bocetoModal{padding:0}
+.enHub #bocetoModal .bm-backdrop, .enHub #bocetoModal .bm-eyebrow, .enHub #bocetoClose{display:none}
+.enHub #bocetoModal .bm-shell{width:100%; height:100%; border-radius:0; box-shadow:none}
+.enHub #bocetoModal .bm-head{justify-content:flex-start; padding:10px 16px}
+.enHub #bocetoModal .bm-title{font-size:16px; margin:0}
+.enHub #bocetoModal .page, .enHub #bocetoModal .grid{max-width:none}
+.enHub #bocetoVolver{display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--ink); font:inherit; font-size:13px; font-weight:600; cursor:pointer}
+.enHub #bocetoVolver:hover{background:var(--sunken)}
+.hubNota{margin-top:8px; padding:8px 10px; border-radius:8px; background:var(--sunken); font-size:12px; line-height:1.45; color:var(--ink)}
+.hubNota button{border:none; background:none; padding:0; font:inherit; font-weight:600; color:var(--navy); text-decoration:underline; cursor:pointer}
 .enHubHoja .panel{display:none !important}
 .enHubHoja .app{display:block !important}
 </style>
@@ -1061,13 +1077,14 @@ html,body{margin:0;padding:0;background:#EDEDF2}
 
     <fieldset>
       <legend>Producto</legend>
-      <label for="shopRef">Traer de formas.shop</label>
+      <label for="shopRef" id="shopRefLbl">Traer de formas.shop</label>
       <div class="shopRow">
         <input type="text" id="shopRef" placeholder="Link, código o nombre del producto" autocomplete="off">
         <button type="button" id="shopTraer">Traer</button>
       </div>
       <div class="shopResultados" id="shopResultados" hidden></div>
       <div class="iaStatus" id="shopNote" hidden><span id="shopNoteTxt"></span></div>
+      <div class="hubNota" id="hubDejado" role="status" hidden><span id="hubDejadoTxt"></span> <button type="button" id="hubDejadoBtn">Poner lo del producto</button></div>
       <label>Nombre del producto <span style="font-weight:400">(Enter = salto de línea)</span></label>
       <textarea id="f_producto" placeholder="Producto"></textarea>
       <label>Cantidad</label><input type="text" id="f_cantidad" placeholder="Cantidad">
@@ -1086,6 +1103,7 @@ html,body{margin:0;padding:0;background:#EDEDF2}
       <textarea id="f_obsprod" placeholder="Material, medidas y color del producto."></textarea>
       <label>Foto del producto</label>
       <button type="button" class="btn-boceto" id="openBoceto">✦ Creá el boceto con tu logo</button>
+      <div class="hubNota" id="hubSinAplicar" role="status" hidden>Lo que hiciste en el editor todavía no está en la ficha. <button type="button" id="hubSeguir">Volver y aplicarlo</button></div>
       <div class="or-sep">— o —</div>
       <div class="fileBox" id="box_foto">
         <button class="clear" id="clear_foto" style="display:none" title="Quitar imagen">✕</button>
@@ -1181,6 +1199,7 @@ html,body{margin:0;padding:0;background:#EDEDF2}
   <div class="bm-backdrop" id="bocetoBackdrop"></div>
   <div class="bm-shell" role="dialog" aria-label="Cargá tu logo">
     <div class="bm-head">
+      <button type="button" id="bocetoVolver" title="Lo que hiciste queda como está">← Volver a la ficha</button>
       <div>
         <div class="bm-eyebrow">your brand loved</div>
         <h2 class="bm-title">Cargá tu logo</h2>
@@ -1475,7 +1494,7 @@ html,body{margin:0;padding:0;background:#EDEDF2}
           <small style="display:block;margin-top:6px;color:var(--text-muted);font-size:11.5px"><button type="button" class="linkBtn" id="limitesBtn">Límites por técnica</button></small>
         </div>
         <div class="field" id="shopGaleria" style="margin-top:0" hidden>
-          <span class="label" style="letter-spacing:.08em">Fotos de formas.shop<i class="infoIco" id="shopFotosInfo" tabindex="0" hidden>i</i></span>
+          <span class="label" style="letter-spacing:.08em"><span id="shopFotosTit">Fotos de formas.shop</span><i class="infoIco" id="shopFotosInfo" tabindex="0" hidden>i</i></span>
           <div class="shopFotos" id="shopFotos"></div>
           <div class="note" id="shopFotosNote" hidden>🛍 <span id="shopFotosNoteTxt"></span></div>
           <div class="or-sep" style="margin:12px 0 2px">— o subí otra —</div>
@@ -1800,6 +1819,7 @@ let color2 = false;                    // compartido: si el producto lleva color
 /* ---- estado de la hoja activa (se captura en pages[cur]) ---- */
 let imgFoto = null, imgLogo = null;
 let fotoPrevia = null; // la foto del producto traído de formas.shop, sin logo: se muestra en pantalla hasta armar el boceto
+let fotoPreviaTxt = 'Foto de formas.shop, todavía sin el logo'; // de dónde salió (adentro del Hub puede ser la del pedido)
 let fotoAlt = null;                    // la otra versión de la foto (original ↔ IA) para intercambiar
 let fotoActiva = 'ia';                 // cuál se está mostrando cuando hay dos: 'ia' u 'orig'
 let fotoEscala = '';
@@ -1982,7 +2002,7 @@ const fotoPreviaHtml = src => '<img src="' + src + '" alt="Producto" style="obje
   + '<div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:rgba(255,255,255,.45); z-index:1;">'
   + '<button type="button" id="bcpCrearBoceto" style="padding:12px 18px; border:none; border-radius:12px; background:var(--formas-lime,#8EE021); color:var(--formas-navy,#000085); font:inherit; font-size:14px; font-weight:800; cursor:pointer; box-shadow:0 4px 14px rgba(11,11,35,.18);">✦ Creá el boceto con tu logo</button>'
   + '<button type="button" id="bcpSubirFoto" style="padding:9px 16px; border:1.5px solid var(--formas-navy,#000085); border-radius:12px; background:#fff; color:var(--formas-navy,#000085); font:inherit; font-size:12.5px; font-weight:700; cursor:pointer;">Subí la foto ya lista</button>'
-  + '<span style="font-size:10.5px; color:var(--formas-navy,#000085); opacity:.75; background:rgba(255,255,255,.85); padding:2px 8px; border-radius:6px;">Foto de formas.shop, todavía sin el logo</span></div>';
+  + '<span style="font-size:10.5px; color:var(--formas-navy,#000085); opacity:.75; background:rgba(255,255,255,.85); padding:2px 8px; border-radius:6px;">' + fotoPreviaTxt + '</span></div>';
 function buildPage(p, num, total, enPantalla){
   const f = id => esc((p.fields && p.fields[id]) || '');
   const mw = f('f_medida_w'), mh = f('f_medida_h');
@@ -2237,7 +2257,7 @@ function docName(){
   return parts.length ? 'Boceto - ' + parts.join(' - ') : 'Boceto';
 }
 
-window.__ponerFotoPrevia = src => { fotoPrevia = src || null; render(); };
+window.__ponerFotoPrevia = (src, txt) => { fotoPrevia = src || null; fotoPreviaTxt = txt || 'Foto de formas.shop, todavía sin el logo'; render(); };
 function render(){
   const f = $('preview');
   $('ia_logo').disabled = !imgLogo;
@@ -3949,8 +3969,9 @@ function hookFile(inputId, boxId, txtId, clearId, setter, onFile){
   });
 }
 hookFile('f_foto','box_foto','txt_foto','clear_foto', v=>{ imgFoto=v; fotoAlt=null; fotoActiva='ia'; fotoEscala=''; modoMedida=''; refreshFotoBox(); avisarResFicha(v); });
-hookFile('f_logo','box_logo','txt_logo','clear_logo', v=>{ imgLogo=v; if(!v) arteHoja = null; if(pages[cur]) pages[cur].arteBlanco = false; }, async file => {
-  // logo cargado directo en la ficha: el archivo del cliente va tal cual al paquete del taller
+hookFile('f_logo','box_logo','txt_logo','clear_logo', v=>{ imgLogo=v; if(!v) arteHoja = null; if(pages[cur]) pages[cur].arteBlanco = false; }, arteDeArchivo);
+// logo cargado directo en la ficha: el archivo del cliente va tal cual al paquete del taller
+async function arteDeArchivo(file){
   const reg = await registrarArchivo(file);
   let opaca = false, im = null;
   try{ im = await cargarImagen(imgLogo); opaca = esOpaca(im); }catch(e){}
@@ -3960,7 +3981,7 @@ hookFile('f_logo','box_logo','txt_logo','clear_logo', v=>{ imgLogo=v; if(!v) art
     crop: W ? { x: 0, y: 0, w: W, h: H } : null, fullW: W, fullH: H, geo: GEO_ENTERO, prodId: null }],
     unido: false, imgId: null };
   render();
-});
+}
 
 /* ---------- mejorar la foto con IA (OpenAI vía Cloudflare Pages Function) ----------
    El estilo Formas vive en el servidor (functions/api/ia-imagen.js);
@@ -5432,11 +5453,47 @@ rescale();
    y habla por postMessage:
      hub-cargar  { datos | pdf, campos }  abre un boceto guardado (datos), uno viejo leído de su PDF, o nada, y pone los campos del pedido
      hub-campos  { campos }               cambia campos sueltos
+     hub-producto { claves, nombre, foto, campos }  el producto del pedido: se trae solo de formas.shop por su código exacto (cualquiera
+                 de sus talles). Si no está, van el nombre y la foto del pedido, y lo dice. No pisa lo escrito a mano
+     hub-logo    { nombre, mime, archivo, auto }    el logo del cliente: va a la ficha y al editor. Sin archivo, saca el que había puesto
+                 el Hub. auto: lo puso el Hub solo (no se suma a uno que ya cargó la persona)
+     hub-volver  {}                       cierra lo que esté abierto encima de la ficha (como Esc)
      hub-guardar {}                       devuelve el PDF y los datos para volver a abrirlo
+   Al cargar avisa hub-abierto { sabe } (qué mensajes nuevos entiende) y, cuando se abre o se cierra el editor, hub-editor { abierto }.
    Cada pedido lleva un id y se contesta con hub-listo o hub-error. Solo se escucha al Hub. Acá adentro no se usa el borrador
    del navegador: cada boceto es de su pedido. */
 const HUB_ORIGENES = /^(https:\/\/hub\.formas\.ar|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 const HUB_CAMPOS = ['f_pdv','f_fecha','f_cliente','f_ejecutivo','f_producto','f_cantidad','f_colorprod_nom','f_colorprod_hex','f_obsprod'];
+
+/* Un boceto nuevo se completa solo con el producto elegido. Acá queda lo último que se puso solo en cada campo: si dice otra
+   cosa, lo escribió la persona y no se pisa (se avisa, con un botón para poner lo del producto). null: un boceto que ya
+   existía, o el generador suelto */
+let hubAuto = null, hubDejados = [];
+const HUB_NOMBRES = { f_producto: 'nombre', f_cantidad: 'cantidad', f_colorprod_nom: 'color', f_obsprod: 'observaciones' };
+function ponerDeProducto(id, v, forzar){
+  const el = $(id), pone = x => { if(el.value !== x){ el.value = x; el.dispatchEvent(new Event('input', { bubbles:true })); } };
+  if(hubAuto && !forzar && el.value.trim() && el.value !== hubAuto[id] && el.value.trim() !== v.trim()){
+    hubDejados = hubDejados.filter(x => x.id !== id).concat(v.trim() ? [{ id, v }] : []);
+    return false;
+  }
+  pone(v);
+  if(hubAuto) hubAuto[id] = el.value;
+  hubDejados = hubDejados.filter(x => x.id !== id);
+  return true;
+}
+function ponerColorDeProducto(nombre, forzar){
+  if(!ponerDeProducto('f_colorprod_nom', nombre, forzar)) return; // el color que escribió la persona sigue con su muestra
+  const hex = nombre ? window.__hexDeColor(nombre) : hubAuto ? '#ffffff' : null;
+  if(hex && $('f_colorprod_hex').value !== hex){ $('f_colorprod_hex').value = hex; $('f_colorprod_hex').dispatchEvent(new Event('input', { bubbles:true })); }
+}
+function hubNotaDejado(){
+  $('hubDejado').hidden = !hubDejados.length;
+  $('hubDejadoTxt').textContent = 'Quedó lo que escribiste en ' + hubDejados.map(x => HUB_NOMBRES[x.id]).join(', ').replace(/, ([^,]*)$/, ' y $1') + '.';
+}
+$('hubDejadoBtn').onclick = () => {
+  hubDejados.slice().forEach(x => x.id === 'f_colorprod_nom' ? ponerColorDeProducto(x.v, true) : ponerDeProducto(x.id, x.v, true));
+  hubNotaDejado();
+};
 
 function hubCampos(c){
   c = c || {};
@@ -5461,6 +5518,7 @@ function hubResumen(){
   return {
     pdv: S('f_pdv'), fecha: S('f_fecha'), cliente: S('f_cliente'), ejecutivo: S('f_ejecutivo'), producto: S('f_producto').replace(/\s+/g, ' ').trim(),
     cantidad: S('f_cantidad'), color: [S('f_colorprod_nom'), color2 ? S('f_colorprod2_nom') : ''].filter(Boolean).join(' y '), obsprod: S('f_obsprod'),
+    sin_aplicar: !$('hubSinAplicar').hidden,
     hojas: pages.map(p => ({
       medida: [p.fields.f_medida_w, p.fields.f_medida_h].filter(Boolean).join(' × '), tecnica: p.fields.f_tecnica || '', posicion: p.fields.f_posicion || '',
       obslogo: p.fields.f_obslogo || '', logo: p.imgLogo || null, foto: !!p.imgFoto,
@@ -5472,6 +5530,7 @@ function hubResumen(){
 }
 async function hubAbrir(m){
   let avisos = [];
+  hubAuto = m.datos || m.pdf ? null : {};
   if(m.datos || m.pdf){
     let d = m.datos;
     if(!d){ const r = await leerFichaPdf(m.pdf); d = r.datos; avisos = r.avisos; }
@@ -5483,7 +5542,17 @@ async function hubAbrir(m){
   hubCampos(m.campos);
   return { resumen: hubResumen(), avisos };
 }
+let hubCarga = Promise.resolve(); // el producto que se está trayendo: no frena la pantalla, pero guardar lo espera
+async function hubProducto(m){
+  const c = m.campos || {};
+  if(!hubAuto){ hubCampos(Object.assign({ f_producto: m.nombre }, c)); return { resumen: hubResumen() }; }
+  hubDejados = [];
+  if(c.f_cantidad !== undefined) ponerDeProducto('f_cantidad', String(c.f_cantidad || ''));
+  hubCarga = window.__hubProducto(m).then(() => { hubNotaDejado(); hubRevisarAplicado(); });
+  return { resumen: hubResumen() };
+}
 async function hubGuardar(){
+  await hubCarga;
   const resumen = hubResumen();
   const doc = await pdfFicha();
   const d = snapshot();
@@ -5492,11 +5561,13 @@ async function hubGuardar(){
 }
 if(HUB){
   document.documentElement.classList.add('enHub');
+  $('shopRefLbl').textContent = 'Cambiar por otro de formas.shop';
   if(HUB === 'hoja') document.documentElement.classList.add('enHubHoja');
   let cola = Promise.resolve(); // de a uno: guardar espera a que termine de abrir
   addEventListener('message', e => {
     if(e.source !== window.parent || !HUB_ORIGENES.test(e.origin) || !e.data || typeof e.data.tipo !== 'string') return;
-    const m = e.data, hacer = { 'hub-cargar': hubAbrir, 'hub-guardar': hubGuardar, 'hub-campos': async x => { hubCampos(x.campos); return { resumen: hubResumen() }; } }[m.tipo];
+    const m = e.data, hacer = { 'hub-cargar': hubAbrir, 'hub-guardar': hubGuardar, 'hub-producto': hubProducto, 'hub-logo': m => window.__hubLogo(m), 'hub-campos': async x => { hubCampos(x.campos); return { resumen: hubResumen() }; } }[m.tipo];
+    if(m.tipo === 'hub-volver'){ document.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true })); return; }
     if(!hacer) return;
     cola = cola.then(async () => {
       try{ const r = await hacer(m); e.source.postMessage({ tipo: 'hub-listo', id: m.id, ...r }, e.origin, r.pdf ? [r.pdf] : []); }
@@ -5507,7 +5578,7 @@ if(HUB){
     });
   });
   // sin datos adentro: solo avisa que ya puede escuchar
-  addEventListener('load', () => { rescale(); window.parent.postMessage({ tipo: 'hub-abierto' }, '*'); });
+  addEventListener('load', () => { rescale(); window.parent.postMessage({ tipo: 'hub-abierto', sabe: ['producto', 'logo', 'editor'] }, '*'); });
 }
 
 /* --- Leer una ficha ya hecha (PDF editable o impresa desde acá) para repetirla ---
@@ -5716,8 +5787,15 @@ async function leerFichaPdf(buf){
 
 /* ============ Modal "Cargá tu logo" ============ */
 const bocetoModal = document.getElementById('bocetoModal');
+/* adentro del Hub: que el cuadro se agrande con el editor, y que nadie guarde creyendo que lo del editor ya está en la ficha */
+let hubAplicado = null;
+const hubBoceto = () => { const b = window.__bocetoSnapshot(); return b && b.logos.length ? JSON.stringify([b.photoSrc, b.zone, b.technique, b.techniqueOther, b.logos]) : ''; };
+const hubRevisarAplicado = () => { const b = hubBoceto(); $('hubSinAplicar').hidden = !b || b === hubAplicado; };
+const hubEditor = abierto => { if(HUB) window.parent.postMessage({ tipo: 'hub-editor', abierto }, '*'); }; // sin datos: solo si está abierto
 function openBocetoModal(){
   bocetoModal.hidden = false;
+  hubEditor(true);
+  if(HUB && hubAplicado === null && window.__fichaFotoDeBoceto()) hubAplicado = hubBoceto(); // reabierto: ya estaba aplicado
   document.body.style.overflow = 'hidden';
   if(window.__bocetoFit) window.__bocetoFit();
   bocetoColors = JSON.parse(JSON.stringify(printColors)); // el editor arranca con los colores de la ficha
@@ -5730,9 +5808,13 @@ function closeBocetoModal(){
   if(window.__bocetoCerrarPops) window.__bocetoCerrarPops(); // al volver, los menús de la barra arrancan cerrados
   bocetoModal.hidden = true;
   document.body.style.overflow = '';
+  hubEditor(false);
+  if(HUB) hubRevisarAplicado();
 }
 document.getElementById('openBoceto').onclick = openBocetoModal;
 document.getElementById('bocetoClose').onclick = closeBocetoModal;
+$('bocetoVolver').onclick = closeBocetoModal;
+$('hubSeguir').onclick = openBocetoModal;
 document.getElementById('bocetoBackdrop').onclick = closeBocetoModal;
 document.addEventListener('keydown', e => {
   if(e.key !== 'Escape') return;
@@ -5745,7 +5827,9 @@ document.addEventListener('keydown', e => {
   }
 });
 
+window.__fichaRender = () => render();
 window.__applyBoceto = res => {
+  if(HUB) hubAplicado = hubBoceto();
   imgFoto = res.foto;
   fotoAlt = null; fotoActiva = 'ia'; // el boceto recién compuesto reemplaza cualquier par original/IA
   const f1 = v => String(Math.round(v*10)/10).replace('.', ',');
@@ -5755,6 +5839,7 @@ window.__applyBoceto = res => {
   refreshFotoBox();
   if(res.logo){
     imgLogo = res.logo;
+    if(HUB) window.__hubLogoAplicado(res.logo);
     arteHoja = (res.logos && res.logos[0] && res.logos[0].arte) || null;
     refreshLogoBox();
   }
@@ -6118,6 +6203,7 @@ const TINT_NOMBRE = { original:'Full color', white:'Blanco', black:'Negro', engr
 let barLogo = null;        // el logo de la barra: si cambia, sus menús se cierran
 let focoCambios = false;   // se tocó una acción de «Cambios en este logo»: el foco vuelve a la lista
 const opacoDe = new WeakMap(); // logo → { src, opaco }: si la imagen trae fondo (no es transparente)
+let hubLogo = null;        // adentro del Hub: el logo del cliente que mandó { file, src, el, puesto, reemplaza, sumar }
 let active = null;         // lo que se está arrastrando en la foto (logo, área, recuadro…)
 const fmtPair = (wCm, hCm) => `${fmtCm(wCm*unitK())} × ${fmtCm(hCm*unitK())} ${state.unit}`;
 let pendingAdd = false; // el próximo archivo agrega un logo en vez de reemplazar el seleccionado
@@ -6486,6 +6572,7 @@ function measuresOk(){
   return !!cmPerPx();
 }
 function setStepStates(){
+  hubColocarLogo(); // adentro del Hub: el logo del cliente, apenas hay un área
   const mok = measuresOk();
   /* en modo "sé la medida del producto" no se avanza sin calibrar la regla */
   const scaleOk = state.mode !== 'product' || !!cmPerPx();
@@ -6552,6 +6639,7 @@ function loadPhotoSrc(url, name, opts){
     $('photoThumb').innerHTML = `<img src="${esc(url)}" alt="">`;
     $('photoTxt').innerHTML = `${esc(photoName) || 'Foto del producto'}<small>clic para cambiar la foto</small>`; // el nombre del archivo, escapado
     state.zone = null;
+    if(hubLogo && state.logos.includes(hubLogo.el) && !opts.conservarLogos){ hubLogo.puesto = false; hubLogo.el = null; hubLogo.reemplaza = null; } // con la foto nueva vuelve a entrar
     if(!opts.conservarLogos){ // al cambiar de foto por la técnica, los logos siguen (se reubican después)
       state.logos.forEach(l => l.el.remove());
       state.logos = []; state.sel = -1; pendingAdd = false;
@@ -7878,6 +7966,8 @@ function hexDeColor(nombre){
   return COLORES_SHOP[t] || COLORES_SHOP[t.split(' ')[0]] || null;
 }
 
+window.__hexDeColor = hexDeColor;
+
 function pintarGaleria(){
   const box = $('shopFotos');
   box.innerHTML = '';
@@ -8202,19 +8292,16 @@ async function elegirProducto(ficha){
   trayendo = true; bloquearBoceto(true);
   /* lo que decía la hoja antes: si era otro producto (u otro color), su boceto ya no corresponde */
   const antes = { nombre: $('f_producto').value.split('\n')[0].trim(), color: $('f_colorprod_nom').value.trim() };
+  const cambio = hubAuto ? cambiarProductoHub(String(ficha.id)) : null; // adentro del Hub se sabe si es otro, aunque el nombre se haya escrito a mano
   try{
-    const poner = (id, v) => { const el = document.getElementById(id); if(el.value !== v){ el.value = v; el.dispatchEvent(new Event('input', { bubbles:true })); } };
-    poner('f_producto', ficha.nombre || '');
-    if(ficha.color){
-      poner('f_colorprod_nom', ficha.color);
-      const hex = hexDeColor(ficha.color);
-      if(hex) poner('f_colorprod_hex', hex);
-    }
+    ponerDeProducto('f_producto', ficha.nombre || '');
+    if(ficha.color || hubAuto) ponerColorDeProducto(ficha.color || '');
     /* las observaciones se completan si estaban vacías o eran de un producto traído antes */
     const obs = [ficha.material && 'Material: ' + ficha.material, ficha.variante, ficha.medidas && ficha.medidas.texto]
       .filter(Boolean).join(' · ');
     const obsEl = document.getElementById('f_obsprod');
-    if(obs && (!obsEl.value.trim() || obsEl.value === obsDelShop)){ poner('f_obsprod', obs); obsDelShop = obs; }
+    if(hubAuto){ ponerDeProducto('f_obsprod', obs); hubNotaDejado(); }
+    else if(obs && (!obsEl.value.trim() || obsEl.value === obsDelShop)){ ponerDeProducto('f_obsprod', obs); obsDelShop = obs; }
 
     cargarLimites(); // los límites por técnica se bajan mientras tanto
     const lista = ficha.fotos.slice(0, 8);
@@ -8264,14 +8351,19 @@ async function elegirProducto(ficha){
     /* la técnica con la que arranca: la primera del área principal del proveedor */
     const principal = (ficha.areasProv || []).find(a => a.principal) || (ficha.areasProv || [])[0];
     const tecInicial = principal && principal.tec && principal.tec[0] && TECNICAS.includes(principal.tec[0][0]) ? principal.tec[0][0] : '';
+    $('shopFotosTit').textContent = 'Fotos de formas.shop';
     shopPendiente = { fotos, elegida, raiz: ficha.raiz, nombre: ficha.nombre, medidas: ficha.medidas, areas: ficha.areas,
       guardada, tecInicial, tecCat: ficha.tecCat || [], resumen: resumen + '. ' + (nAreas ? 'Las fotos con ▣ son las áreas del proveedor: tocá una para usar esa área. ' : '')
         + 'Tocá otra foto para cambiarla o subí una propia.' };
-    const otro = antes.nombre && (antes.nombre !== (ficha.nombre || '').trim() || (antes.color && ficha.color && antes.color !== ficha.color.trim()));
-    let sacada = false;
+    const otro = !hubAuto && antes.nombre && (antes.nombre !== (ficha.nombre || '').trim() || (antes.color && ficha.color && antes.color !== ficha.color.trim()));
+    let sacada = !!cambio && cambio.sacada;
     if(otro && window.__fichaFotoDeBoceto && window.__fichaFotoDeBoceto()){ $('clear_foto').click(); sacada = true; }
     if(window.__ponerFotoPrevia) window.__ponerFotoPrevia(fotos[elegida].src); // la hoja la muestra hasta que se arme el boceto
-    shopNota('ok', '✓ ' + resumen + '. '
+    if(hubAuto) shopNota('ok', '✓ Traído de formas.shop: ' + fotos.length + (fotos.length === 1 ? ' foto' : ' fotos') + (ficha.medidas ? ', medidas' : '')
+      + (ficha.areas.length || nAreas ? ', área de impresión' : '') + (tecInicial ? ' y técnica sugerida (' + tecInicial + ')' : '') + '. '
+      + (sacada ? 'El boceto de la hoja era de otro producto y se sacó: aplicalo de nuevo, tu logo sigue puesto. ' : '')
+      + (medible ? '' : ficha.medidas ? 'Ninguna foto se pudo medir sola: en el editor ubicá la regla a mano.' : 'Faltan las medidas del producto: anotalas en el editor.'));
+    else shopNota('ok', '✓ ' + resumen + '. '
       + (sacada ? 'La foto de la hoja era el boceto de «' + antes.nombre + (antes.color ? ' · ' + antes.color : '') + '» y se sacó: abrí el boceto (tu logo sigue puesto, ahora sobre este producto) y aplicalo de nuevo. ' : '')
       + (fotos[elegida].guardada ? 'La medida la ajustó a mano ' + quienCuando(fotos[elegida].guardada) + ' y ya queda puesta: tocá «Creá el boceto con tu logo».'
         : nAreas ? 'Cada área del proveedor viene con su foto y su medida: al elegir la técnica, la foto y el área se acomodan solas. Tocá «Creá el boceto con tu logo».'
@@ -8281,10 +8373,124 @@ async function elegirProducto(ficha){
     refTraida = $('shopRef').value;
     if(document.activeElement === $('shopRef')) $('shopRef').select(); // seguir escribiendo busca otro
   }catch(e){
-    if(vigente()) shopNota('mal', '⚠ ' + (e && e.message ? e.message : e));
+    if(vigente()){
+      if(cambio && cambio.otro) sinFotoDeProducto();
+      shopNota('mal', '⚠ ' + (e && e.message ? e.message : e));
+    }
   }finally{
     if(vigente()){ btn.disabled = false; trayendo = false; bloquearBoceto(false); }
   }
+}
+
+/* ---------- adentro del Hub: el producto del pedido y el logo del cliente ---------- */
+let hubProductoId = '';
+/* al pasar a otro producto, la foto y el boceto del anterior no quedan como si fueran de este */
+function cambiarProductoHub(id){
+  const otro = !!hubProductoId && hubProductoId !== id;
+  hubProductoId = id;
+  if(!otro) return { otro, sacada: false };
+  shopPendiente = null;
+  window.__ponerFotoPrevia(null);
+  const sacada = window.__fichaFotoDeBoceto();
+  if(sacada){
+    /* la medida y la técnica eran las de ese boceto: no pueden quedar en la ficha de otro producto */
+    $('clear_foto').click();
+    ['f_medida_w', 'f_medida_h', 'f_tecnica'].forEach(id => { $(id).value = ''; });
+    if(/^Área 360°/.test($('f_obslogo').value)) $('f_obslogo').value = '';
+    pages.forEach((p, i) => { if(i !== cur && p.modoMedida){ p.imgFoto = null; p.modoMedida = ''; Object.assign(p.fields, { f_medida_w: '', f_medida_h: '', f_tecnica: '' }); } });
+    window.__fichaRender();
+  }
+  return { otro, sacada };
+}
+/* el producto no tiene ninguna foto: en el editor tampoco queda la del anterior */
+function sinFotoDeProducto(){
+  const ref = $('shopRef').value;
+  if(hubLogo) hubLogo.puesto = false; // el logo del cliente vuelve a entrar con la próxima foto
+  window.__bocetoRestore(null);
+  $('shopRef').value = ref;
+}
+/* el producto del catálogo con ese código exacto (el de cualquiera de sus talles) */
+const porSku = (cat, claves) => cat.productos.find(p => claves.includes(String(p.sku).toUpperCase()));
+/* si ese código no está: los del mismo modelo (otro color o variante). Solo se ofrecen, nunca se eligen solos */
+function delMismoModelo(cat, claves){
+  const de = cat.productos.filter(p => p.raiz && claves.some(c => c.startsWith(String(p.raiz).toUpperCase() + '-') || c.startsWith(String(p.raiz).toUpperCase() + '_')));
+  const largo = Math.max(0, ...de.map(p => p.raiz.length)); // la raíz más larga es la más parecida
+  const vistos = new Set();
+  return de.filter(p => p.raiz.length === largo && !vistos.has(variantesDe(p)) && vistos.add(variantesDe(p)));
+}
+window.__hubProducto = async m => {
+  const n = ++cargaShop, vigente = () => n === cargaShop;
+  $('shopResultados').hidden = true; $('shopRef').value = ''; refTraida = '';
+  trayendo = true; bloquearBoceto(true);
+  shopNota('', 'Buscando el producto en formas.shop…');
+  const claves = (m.claves || []).map(c => String(c).trim().toUpperCase()).filter(Boolean);
+  const cat = await cargarCatalogo();
+  if(!vigente()) return;
+  const p = cat && porSku(cat, claves);
+  if(p){ $('shopRef').value = String(p.id); await elegirProducto(fichaDeCatalogo(p)); return; }
+  /* genérico, o más nuevo que el catálogo: lo que trae el pedido */
+  try{
+    const cambio = cambiarProductoHub('pedido:' + claves.join('|') + '|' + (m.nombre || ''));
+    ponerDeProducto('f_producto', m.nombre || '');
+    ponerColorDeProducto('');
+    ponerDeProducto('f_obsprod', '');
+    let src = null, url = '';
+    /* la foto entera antes que su versión chica */
+    for(const u of m.foto ? [...new Set([m.foto.replace(/\/(preview|thumbnail)_/, '/'), m.foto])] : []){
+      try{ src = await blobADataUrl(await (await shopFetch('img=' + encodeURIComponent(u))).blob()); url = u; break; }catch(e){}
+    }
+    if(!vigente()) return;
+    if(src){
+      $('shopFotosTit').textContent = 'Foto del pedido';
+      shopPendiente = { fotos: [{ url, prov: false, areas: null, src }], elegida: 0, raiz: '', nombre: m.nombre || '', medidas: null, areas: [],
+        guardada: null, tecInicial: '', tecCat: [], resumen: 'La foto que tiene el pedido. Podés subir otra.' };
+      window.__ponerFotoPrevia(src, 'Foto del pedido, todavía sin el logo');
+    } else if(cambio.otro) sinFotoDeProducto();
+    const parecidos = cat ? delMismoModelo(cat, claves) : [];
+    shopNota(cat ? '' : 'mal', (cat ? 'Este producto no está en formas.shop con ese código. ' : 'No se pudo abrir el catálogo de formas.shop. ')
+      + (src ? 'Van el nombre y la foto del pedido: ' : 'Va el nombre del pedido, sin foto: ')
+      + (parecidos.length ? 'abajo están los del mismo modelo, fijate si es alguno.' : 'si hay uno igual, buscalo acá arriba.'));
+    if(parecidos.length) pintarResultados(parecidos.slice(0, 5), parecidos.length);
+  }finally{
+    if(vigente()){ $('shopTraer').disabled = false; trayendo = false; bloquearBoceto(false); }
+  }
+};
+
+/* el logo del cliente que manda el Hub: a la ficha ya, y al editor apenas hay un área donde ponerlo */
+window.__hubLogo = async m => {
+  const previo = hubLogo, file = m.archivo ? new File([m.archivo], m.nombre, { type: m.mime || '' }) : null;
+  const elPrevio = previo && state.logos.includes(previo.el) ? previo.el : null;
+  const fichaLibre = !imgLogo || (previo && [previo.src, previo.aplicado].includes(imgLogo));
+  if(m.auto && file && (!fichaLibre || state.logos.some(l => l !== elPrevio))) return { resumen: hubResumen(), puesto: false }; // ya cargó uno la persona
+  let src = null;
+  if(file){
+    if(esEps(file)) throw new Error(MSG_EPS);
+    try{ src = esVector(file) ? await rasterizeVectorFile(file) : esSvg(file) ? await normalizeSvg(file) : await blobADataUrl(file); }
+    catch(e){ throw new Error('No se pudo abrir el logo «' + m.nombre + '». Subilo a mano en «Logo del cliente».'); }
+  }
+  hubLogo = file ? { file, src, el: null, puesto: false, reemplaza: elPrevio, sumar: !m.auto } : null;
+  if(!file && elPrevio) deleteLogo(elPrevio);
+  if(fichaLibre){
+    imgLogo = src; arteHoja = null; if(pages[cur]) pages[cur].arteBlanco = false;
+    refreshLogoBox();
+    if(file) await arteDeArchivo(file);
+    window.__fichaRender();
+  }
+  hubColocarLogo();
+  return { resumen: hubResumen(), puesto: true };
+};
+/* al aplicar el editor, la ficha pasa a llevar el logo como quedó ahí: sigue siendo el del Hub si es el único */
+window.__hubLogoAplicado = src => { if(hubLogo && state.logos.length === 1 && state.logos[0] === hubLogo.el) hubLogo.aplicado = src; };
+function hubColocarLogo(){
+  const h = hubLogo;
+  if(!h) return;
+  if(h.puesto){ if(!h.el) h.el = state.logos.find(l => l.src === h.src) || null; return; }
+  if(frame.hidden || !state.zone || active || state.drawMode) return;
+  if(!h.reemplaza && state.logos.length && !h.sumar) return;
+  h.puesto = true;
+  if(h.reemplaza && state.logos.includes(h.reemplaza)){ state.sel = state.logos.indexOf(h.reemplaza); h.el = h.reemplaza; }
+  else pendingAdd = true;
+  loadLogoSrc(h.src, h.file.name, /jpe?g/i.test(h.file.type), h.file);
 }
 
 /* al abrir el boceteador: el producto traído en la ficha entra solo. Si ya hay un boceto

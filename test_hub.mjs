@@ -41,4 +41,13 @@ assert.deepEqual([leerTextosFicha(ficha({ medida: '7 × 2,30 cm' })).fields.f_me
 assert.equal(leerTextosFicha([t('Cuellos', 10, 10)]), null);
 assert.equal(leerTextosFicha([]), null);
 
+// el producto del pedido: por su código exacto (cualquiera de sus talles); los del mismo modelo solo se ofrecen
+const a = html.indexOf('const porSku ='), b = html.indexOf('window.__hubProducto =', a);
+const { porSku, delMismoModelo } = new Function("const variantesDe = p => [p.color, p.variante].filter(Boolean).join(' · ');" + html.slice(a, b) + 'return { porSku, delMismoModelo };')();
+const cat = { productos: [{ id: 1, sku: 'Dem_1-A', raiz: 'Dem_1', color: 'Rojo' }, { id: 2, sku: 'DEM_1-B', raiz: 'Dem_1', color: 'Azul' }, { id: 3, sku: 'DEM_1-C', raiz: 'Dem_1', color: 'Azul' }, { id: 4, sku: 'DEM_10-A', raiz: 'DEM_10', color: 'Verde' }] };
+assert.equal(porSku(cat, ['NO', 'DEM_1-A']).id, 1);
+assert.equal(porSku(cat, ['DEM_1']), undefined); // parecido no es el mismo
+assert.deepEqual(delMismoModelo(cat, ['DEM_1-Z']).map(p => p.id), [1, 2]); // DEM_10 es otro modelo; un color, una vez
+assert.deepEqual(delMismoModelo(cat, ['PICPS_GE_6000']), []);
+
 console.log('ok');

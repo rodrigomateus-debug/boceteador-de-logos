@@ -839,6 +839,13 @@ guardado o lo lee de su PDF y pone los datos del pedido, `hub-campos` cambia cam
 hub.formas.ar (y a localhost, para probar). Ahí adentro no se ven las plantillas ni los
 botones de imprimir, y no se guarda borrador en el navegador.
 
+Un boceto nuevo se carga solo: `hub-producto` trae el producto por su SKU exacto del
+catálogo (nunca uno parecido; si no está, van el nombre y la foto del pedido, y se ofrecen
+los del mismo modelo) y `hub-logo` pone el logo del cliente en la ficha y en el editor. Lo
+que la persona escribió no se pisa. El editor ocupa todo el cuadro (`hub-editor` avisa cuando
+se abre, para que el Hub lo agrande). Todo esto es solo adentro del Hub: el generador suelto
+no cambia. Lo que no esté en `catalogo-shop.json` por ser más nuevo cae en «no está».
+
 **Leer un boceto viejo.** `leerFichaPdf` rearma la ficha desde el PDF (editable o impreso
 desde acá): los textos por el lugar de los títulos, la foto y el logo de las imágenes del
 archivo, los colores y las barras de la hoja dibujada. No abre, y dice por qué, los que
