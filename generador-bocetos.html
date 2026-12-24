@@ -5455,6 +5455,8 @@ rescale();
      hub-campos  { campos }               cambia campos sueltos
      hub-producto { claves, nombre, foto, campos }  el producto del pedido: se trae solo de formas.shop por su código exacto (cualquiera
                  de sus talles). Si no está, van el nombre y la foto del pedido, y lo dice. No pisa lo escrito a mano
+     hub-fotos   { claves }               para un boceto que ya existía: las fotos de su producto para elegir, sin cambiarle nada. Se busca por
+                 su código exacto; sin código, por el nombre y el color de la ficha
      hub-logo    { nombre, mime, archivo, auto }    el logo del cliente: va a la ficha y al editor. Sin archivo, saca el que había puesto
                  el Hub. auto: lo puso el Hub solo (no se suma a uno que ya cargó la persona)
      hub-volver  {}                       cierra lo que esté abierto encima de la ficha (como Esc)
@@ -5557,6 +5559,7 @@ async function hubGuardar(){
   const doc = await pdfFicha();
   const d = snapshot();
   d.pages.forEach(p => { p.fotoPrevia = null; });
+  if(hubArmado !== null && (hubArmado === 'esperando' || hubArmado === hubBoceto())) d.boceto = null; // lo armó solo el editor y no se aplicó
   return { nombre: docName() + '.pdf', pdf: doc.output('arraybuffer'), datos: JSON.stringify(await conArchivos(d)), resumen };
 }
 if(HUB){
@@ -5566,7 +5569,7 @@ if(HUB){
   let cola = Promise.resolve(); // de a uno: guardar espera a que termine de abrir
   addEventListener('message', e => {
     if(e.source !== window.parent || !HUB_ORIGENES.test(e.origin) || !e.data || typeof e.data.tipo !== 'string') return;
-    const m = e.data, hacer = { 'hub-cargar': hubAbrir, 'hub-guardar': hubGuardar, 'hub-producto': hubProducto, 'hub-logo': m => window.__hubLogo(m), 'hub-campos': async x => { hubCampos(x.campos); return { resumen: hubResumen() }; } }[m.tipo];
+    const m = e.data, hacer = { 'hub-cargar': hubAbrir, 'hub-guardar': hubGuardar, 'hub-producto': hubProducto, 'hub-fotos': async m => { window.__hubFotos(m); return {}; }, 'hub-logo': m => window.__hubLogo(m), 'hub-campos': async x => { hubCampos(x.campos); return { resumen: hubResumen() }; } }[m.tipo];
     if(m.tipo === 'hub-volver'){ document.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true })); return; }
     if(!hacer) return;
     cola = cola.then(async () => {
@@ -5578,7 +5581,7 @@ if(HUB){
     });
   });
   // sin datos adentro: solo avisa que ya puede escuchar
-  addEventListener('load', () => { rescale(); window.parent.postMessage({ tipo: 'hub-abierto', sabe: ['producto', 'logo', 'editor'] }, '*'); });
+  addEventListener('load', () => { rescale(); window.parent.postMessage({ tipo: 'hub-abierto', sabe: ['producto', 'logo', 'editor', 'fotos'] }, '*'); });
 }
 
 /* --- Leer una ficha ya hecha (PDF editable o impresa desde acá) para repetirla ---
@@ -5789,6 +5792,13 @@ async function leerFichaPdf(buf){
 const bocetoModal = document.getElementById('bocetoModal');
 /* adentro del Hub: que el cuadro se agrande con el editor, y que nadie guarde creyendo que lo del editor ya está en la ficha */
 let hubAplicado = null;
+/* un boceto leído de su PDF: el editor lo arma solo (una foto del producto y el logo de la ficha). Hasta que la persona toque algo
+   no hay nada sin aplicar, y si no lo aplica no se guarda. 'esperando', después cómo quedó armado; null: no es el caso */
+let hubArmado = null;
+window.__hubArmarSolo = () => { hubArmado = 'esperando'; };
+['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, () => {
+  if(hubArmado === 'esperando' && !bocetoModal.hidden) hubAplicado = hubArmado = hubBoceto();
+}, true));
 const hubBoceto = () => { const b = window.__bocetoSnapshot(); return b && b.logos.length ? JSON.stringify([b.photoSrc, b.zone, b.technique, b.techniqueOther, b.logos]) : ''; };
 const hubRevisarAplicado = () => { const b = hubBoceto(); $('hubSinAplicar').hidden = !b || b === hubAplicado; };
 const hubEditor = abierto => { if(HUB) window.parent.postMessage({ tipo: 'hub-editor', abierto }, '*'); }; // sin datos: solo si está abierto
@@ -5829,7 +5839,7 @@ document.addEventListener('keydown', e => {
 
 window.__fichaRender = () => render();
 window.__applyBoceto = res => {
-  if(HUB) hubAplicado = hubBoceto();
+  if(HUB){ hubAplicado = hubBoceto(); hubArmado = null; }
   imgFoto = res.foto;
   fotoAlt = null; fotoActiva = 'ia'; // el boceto recién compuesto reemplaza cualquier par original/IA
   const f1 = v => String(Math.round(v*10)/10).replace('.', ',');
@@ -6623,6 +6633,7 @@ function aFoto(z){
 }
 function loadPhoto(file){
   fotoShopActual = null;
+  marcarFoto(-1); // la que se sube no es ninguna de la galería
   pintarAreas(); // las áreas del proveedor eran de su foto
   const r = new FileReader();
   r.onload = ev => loadPhotoSrc(ev.target.result, file.name, { listo: asegurarRecuadro });
@@ -6631,6 +6642,7 @@ function loadPhoto(file){
 function loadPhotoSrc(url, name, opts){
   opts = opts || {};
   photoName = name || '';
+  fotoShopGuardada = '';
   photo.onload = () => {
     $('photoIaNote').hidden = !opts.iaNote;
     if(opts.iaNote) $('photoIaNoteTxt').textContent = opts.iaNote;
@@ -7976,14 +7988,14 @@ function pintarGaleria(){
     b.type = 'button'; b.className = 'shopFoto'; b.dataset.i = i;
     b.setAttribute('aria-pressed', 'false');
     const c = f.med && f.med.ok ? f.med.conf : '', ar = f.areas && f.areas.length;
-    b.title = ar ? 'Área del proveedor: ' + f.areas.map(a => a.n + ' (' + a.tec.map(t => t[0]).join(', ') + ')').join(' · ')
+    b.title = f.delBoceto ? 'La foto que ya tenía este boceto' : ar ? 'Área del proveedor: ' + f.areas.map(a => a.n + ' (' + a.tec.map(t => t[0]).join(', ') + ')').join(' · ')
         + (f.guardada ? ' · medida guardada' : ' · con su medida')
       : (f.prov ? 'Foto del proveedor · ' : '') + (f.guardada ? 'Medida ajustada a mano y guardada'
         : c === 'alta' ? 'De frente: se mide sola' : c === 'media' ? 'Se puede medir, con dudas' : 'Sirve para mostrar, no para medir');
     if(f.prov) b.classList.add('prov');
     b.innerHTML = '<img alt="">' + (f.guardada ? '<b>💾</b>' : ar ? '<b class="area">▣</b>' : c === 'alta' ? '<b>✓</b>' : c === 'media' ? '<b class="media">~</b>' : '');
     b.querySelector('img').src = f.src;
-    b.addEventListener('click', () => usarFotoShop(i));
+    b.addEventListener('click', () => fotoDelBoceto ? cambiarFotoDelBoceto(i) : usarFotoShop(i, { conservarLogos: !!HUB && !hubAuto })); // al modificar un boceto, el logo sigue
     box.appendChild(b);
   });
   $('shopGaleria').hidden = !shopFotos.length;
@@ -7994,6 +8006,7 @@ function galeriaNota(txt){ // el resumen de las fotos va en el ⓘ (con el mouse
   $('shopFotosInfo').title = txt || '';
 }
 let shopNombre = '', shopResumen = '', shopRaiz = '';
+let fotoShopGuardada = ''; // de qué foto del shop salió el boceto que se abrió
 let fotoShopActual = null; // {raiz, url, i}: la foto del lienzo es del shop y su medida se puede guardar
 function usarFotoShop(i, opts){
   const f = shopFotos[i];
@@ -8001,9 +8014,10 @@ function usarFotoShop(i, opts){
   opts = opts || {};
   const previos = opts.previos || (opts.conservarLogos ? medidasLogos() : null); // al cambiar de foto por la técnica o de producto
   $('shopFotos').querySelectorAll('.shopFoto').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === i)));
-  loadPhotoSrc(f.src, (shopNombre || 'Producto') + ' · ' + (f.areas && f.areas.length ? 'área ' + f.areas.map(a => a.n).join(', ') : 'foto ' + (i+1)), {
-    conservarLogos: !!previos,
+  loadPhotoSrc(opts.deAntes ? opts.deAntes.src : f.src, (shopNombre || 'Producto') + ' · ' + (f.areas && f.areas.length ? 'área ' + f.areas.map(a => a.n).join(', ') : 'foto ' + (i+1)), {
+    conservarLogos: !!previos, sinAvisoRes: !!opts.deAntes,
     listo: () => {
+      if(opts.deAntes){ volverALaFoto(opts.deAntes, f, i, previos); return; }
       fotoShopActual = { raiz: shopRaiz, url: f.url, i };
       escalaDeArea = !!(f.areas && f.areas.some(a => AREA_360.test(a.n))); // 360°: el área está dibujada encima, sin recuadro
       pintarAreas(); // las áreas de esta foto
@@ -8019,6 +8033,62 @@ function usarFotoShop(i, opts){
       render();
     },
   });
+}
+
+/* ---------- un boceto que ya existía: las fotos del producto, para poder cambiar la suya ----------
+   Solo se ofrecen: la foto que tiene queda marcada y no cambia nada. Al tocar otra, el logo sigue con su medida;
+   al volver a la primera, vuelven su escala y su área. */
+let fotoDelBoceto = null; // { i, src, name, zone, ruler, rulerVisible, rulerCm, auto, mode, areaNombre, deShop }
+let bocetoRestaurado = Promise.resolve();
+const iguales = async (f, src) => { // la foto del shop, tal cual o con el fondo que se agrega a las alargadas
+  if(f.src === src) return true;
+  try{ return padNarrowPhoto(await cargarImagen(f.src)) === src; }catch(e){ return false; }
+};
+/* cuánto del lienzo es la foto (sin el fondo agregado): las áreas del proveedor se ubican sobre ella */
+async function sinFondoAgregado(src){
+  try{
+    const o = await cargarImagen(src), k = Math.min(photo.naturalWidth / o.naturalWidth, photo.naturalHeight / o.naturalHeight);
+    return { w: o.naturalWidth * k, h: o.naturalHeight * k };
+  }catch(e){ return null; }
+}
+async function ofrecerFotos(p){
+  const url = fotoShopGuardada, src = photo.src, nombre = photoName;
+  let i = url ? p.fotos.findIndex(f => f.url === url) : -1;
+  for(let k = 0; i < 0 && !url && k < p.fotos.length; k++) if(await iguales(p.fotos[k], src)) i = k;
+  if(photo.src !== src) return false; // la cambiaron mientras tanto
+  const deShop = i >= 0;
+  if(deShop) fotoOrig = await sinFondoAgregado(p.fotos[i].src);
+  if(!deShop){ p.fotos.unshift({ url: '', src, prov: false, areas: null, delBoceto: true }); p.elegida++; i = 0; }
+  shopFotos = p.fotos; shopNombre = p.nombre; shopResumen = p.resumen; shopRaiz = p.raiz;
+  shopGuardada = p.guardada || null; shopBase = p.elegida; shopTecCat = p.tecCat || [];
+  fotoShopActual = deShop ? { raiz: shopRaiz, url: shopFotos[i].url, i } : null;
+  if(p.medidas && !$('prodMedidas').value.trim()) $('prodMedidas').value = textoMedidas(p.medidas.valores);
+  if(!state.areasShop.length) state.areasShop = p.areas;
+  const copia = x => x ? JSON.parse(JSON.stringify(x)) : null;
+  fotoDelBoceto = { i, src, name: nombre, zone: copia(state.zone), ruler: copia(state.ruler), rulerVisible: state.rulerVisible, rulerCm: $('rulerCm').value,
+    auto: copia(state.auto), mode: state.mode, areaNombre: state.areaNombre, orig: fotoOrig, deShop };
+  pintarGaleria(); marcarFoto(i); pintarAreas(); pintarTecnicas(); sincronizarTecnica();
+  galeriaNota(shopResumen);
+  render();
+  return true;
+}
+const marcarFoto = i => $('shopFotos').querySelectorAll('.shopFoto').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === i)));
+function cambiarFotoDelBoceto(i){
+  const b = $('shopFotos').children[i];
+  if(b && b.getAttribute('aria-pressed') === 'true') return; // ya es la que está
+  usarFotoShop(i, { conservarLogos: true, deAntes: i === fotoDelBoceto.i ? fotoDelBoceto : null });
+}
+function volverALaFoto(a, f, i, previos){
+  const copia = x => x ? JSON.parse(JSON.stringify(x)) : null;
+  photoName = a.name; fotoOrig = a.orig;
+  fotoShopActual = a.deShop ? { raiz: shopRaiz, url: f.url, i } : null;
+  if(a.mode !== state.mode) setMode(a.mode);
+  state.ruler = copia(a.ruler); state.rulerVisible = a.rulerVisible; $('rulerCm').value = a.rulerCm;
+  state.auto = copia(a.auto); state.zone = copia(a.zone); state.areaNombre = a.areaNombre;
+  if(state.drawMode) exitDrawMode();
+  syncRulerBtn(); pintarAreas(); adoptarRegla();
+  if(previos) reubicarLogos(previos);
+  galeriaNota(shopResumen); syncLogoUI(); setStepStates(); render();
 }
 
 /* ---------- medidas guardadas a mano (functions/api/medidas.js) ----------
@@ -8281,6 +8351,48 @@ async function traerDelShop(){
   }
 }
 
+/* las fotos de un producto, bajadas y medidas, y cuál conviene. null: se eligió otro mientras tanto */
+async function bajarFotosShop(ficha, vigente, avisar){
+  const lista = ficha.fotos.slice(0, 8);
+  /* las áreas del proveedor: cada una con su foto de este color (si ya está entre las del
+     shop, esa foto suma el área) */
+  for(const a of (ficha.areasProv || [])){
+    const ya = lista.find(x => x.u === a.foto);
+    if(ya) (ya.areas = ya.areas || []).push(a);
+    else if(lista.filter(x => x.areas).length < 8) lista.push({ u: a.foto, prov: true, areas: [a] });
+  }
+  const fotos = [];
+  for(let i = 0; i < lista.length && vigente(); i++){
+    avisar('Bajando las fotos… (' + (i+1) + ' de ' + lista.length + ')');
+    try{ fotos.push({ url: lista[i].u, prov: !!lista[i].prov, areas: lista[i].areas || null, src: await blobADataUrl(await (await shopFetch('img=' + encodeURIComponent(lista[i].u))).blob()) }); }
+    catch(e){ console.warn('foto del shop:', lista[i].u, e); } // una foto rota no frena al resto
+  }
+  if(!vigente()) return null;
+  if(!fotos.length) throw new Error('No pude bajar las fotos del producto ' + ficha.id + '.');
+  const guardada = await leerMedidaGuardada(ficha.raiz);
+  if(!vigente()) return null;
+  if(guardada && guardada.medidas) ficha.medidas = { texto: 'Medidas: ' + textoMedidas(guardada.medidas), valores: guardada.medidas, guardada: true };
+  if(guardada && guardada.fotos) fotos.forEach(f => { f.guardada = guardada.fotos[f.url] || null; });
+  if(ficha.medidas){
+    for(let i = 0; i < fotos.length; i++){
+      if(fotos[i].areas) continue; // la foto de un área del proveedor ya trae su escala
+      avisar('Buscando la foto de frente para medir… (' + (i+1) + ' de ' + fotos.length + ')');
+      await new Promise(r => setTimeout(r, 0)); // deja ver el aviso antes de cada medición
+      try{ fotos[i].med = medirImagenProducto(await cargarImagen(fotos[i].src), ficha.medidas.valores); }catch(e){}
+      if(!vigente()) return null;
+    }
+  }
+  /* la de frente que se mide sola; a igual confianza, las de la tienda antes que las del proveedor.
+     La de un área del proveedor trae su escala: vale casi como una medida sola */
+  const rango = f => f.areas ? (f.areas.some(a => !a.dudosa) ? (f.areas.some(a => a.principal) ? 0.2 : 0.3) : 1.2)
+    : (!f.med || !f.med.ok ? 3 : { alta:0, media:1, baja:2 }[f.med.conf]) + (f.prov ? 0.5 : 0);
+  let elegida = 0;
+  fotos.forEach((f, i) => { if(rango(f) < rango(fotos[elegida])) elegida = i; });
+  const pref = guardada ? fotos.findIndex(f => f.url === guardada.preferida && f.guardada) : -1;
+  if(pref >= 0) elegida = pref; // la que alguien ya ajustó y guardó
+  return { fotos, elegida, guardada };
+}
+
 /* Producto elegido: completa la ficha, baja y mide las fotos, y lo deja listo para el
    boceteador (se aplica al abrirlo). */
 let shopPendiente = null, obsDelShop = '', cargaShop = 0;
@@ -8304,43 +8416,9 @@ async function elegirProducto(ficha){
     else if(obs && (!obsEl.value.trim() || obsEl.value === obsDelShop)){ ponerDeProducto('f_obsprod', obs); obsDelShop = obs; }
 
     cargarLimites(); // los límites por técnica se bajan mientras tanto
-    const lista = ficha.fotos.slice(0, 8);
-    /* las áreas del proveedor: cada una con su foto de este color (si ya está entre las del
-       shop, esa foto suma el área) */
-    for(const a of (ficha.areasProv || [])){
-      const ya = lista.find(x => x.u === a.foto);
-      if(ya) (ya.areas = ya.areas || []).push(a);
-      else if(lista.filter(x => x.areas).length < 8) lista.push({ u: a.foto, prov: true, areas: [a] });
-    }
-    const fotos = [];
-    for(let i = 0; i < lista.length && vigente(); i++){
-      shopNota('', 'Bajando las fotos… (' + (i+1) + ' de ' + lista.length + ')');
-      try{ fotos.push({ url: lista[i].u, prov: !!lista[i].prov, areas: lista[i].areas || null, src: await blobADataUrl(await (await shopFetch('img=' + encodeURIComponent(lista[i].u))).blob()) }); }
-      catch(e){ console.warn('foto del shop:', lista[i].u, e); } // una foto rota no frena al resto
-    }
-    if(!vigente()) return;
-    if(!fotos.length) throw new Error('No pude bajar las fotos del producto ' + ficha.id + '.');
-    const guardada = await leerMedidaGuardada(ficha.raiz);
-    if(!vigente()) return;
-    if(guardada && guardada.medidas) ficha.medidas = { texto: 'Medidas: ' + textoMedidas(guardada.medidas), valores: guardada.medidas, guardada: true };
-    if(guardada && guardada.fotos) fotos.forEach(f => { f.guardada = guardada.fotos[f.url] || null; });
-    if(ficha.medidas){
-      for(let i = 0; i < fotos.length; i++){
-        if(fotos[i].areas) continue; // la foto de un área del proveedor ya trae su escala
-        shopNota('', 'Buscando la foto de frente para medir… (' + (i+1) + ' de ' + fotos.length + ')');
-        await new Promise(r => setTimeout(r, 0)); // deja ver el aviso antes de cada medición
-        try{ fotos[i].med = medirImagenProducto(await cargarImagen(fotos[i].src), ficha.medidas.valores); }catch(e){}
-        if(!vigente()) return;
-      }
-    }
-    /* la de frente que se mide sola; a igual confianza, las de la tienda antes que las del proveedor.
-       La de un área del proveedor trae su escala: vale casi como una medida sola */
-    const rango = f => f.areas ? (f.areas.some(a => !a.dudosa) ? (f.areas.some(a => a.principal) ? 0.2 : 0.3) : 1.2)
-      : (!f.med || !f.med.ok ? 3 : { alta:0, media:1, baja:2 }[f.med.conf]) + (f.prov ? 0.5 : 0);
-    let elegida = 0;
-    fotos.forEach((f, i) => { if(rango(f) < rango(fotos[elegida])) elegida = i; });
-    const pref = guardada ? fotos.findIndex(f => f.url === guardada.preferida && f.guardada) : -1;
-    if(pref >= 0) elegida = pref; // la que alguien ya ajustó y guardó
+    const bajadas = await bajarFotosShop(ficha, vigente, t => shopNota('', t));
+    if(!bajadas) return;
+    const { fotos, elegida, guardada } = bajadas;
     const med = fotos[elegida].med;
     const medible = fotos[elegida].guardada || fotos[elegida].areas || (med && med.ok && med.conf !== 'baja');
     const nProv = fotos.filter(f => f.prov).length, nAreas = fotos.reduce((n, f) => n + (f.areas ? f.areas.length : 0), 0);
@@ -8456,6 +8534,44 @@ window.__hubProducto = async m => {
   }
 };
 
+/* un boceto que ya existía: las fotos de su producto, sin tocar nada de lo que tiene */
+window.__hubFotos = async m => {
+  const n = ++cargaShop, vigente = () => n === cargaShop;
+  const claves = (m.claves || []).map(c => String(c).trim().toUpperCase()).filter(Boolean);
+  const plano = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const nombre = plano($('f_producto').value), color = plano($('f_colorprod_nom').value);
+  const sigue = 'El boceto sigue con su foto; si querés otra, buscá el producto acá arriba o subila en el editor.';
+  shopNota('', 'Buscando las fotos del producto en formas.shop…');
+  try{
+    const cat = await cargarCatalogo();
+    if(!vigente()) return;
+    if(!cat){ shopNota('mal', 'No se pudo abrir el catálogo de formas.shop. ' + sigue); return; }
+    /* sin código (un negocio), el que se llama igual y es del mismo color: el nombre lo había puesto el catálogo */
+    const p = claves.length ? porSku(cat, claves) : nombre && cat.productos.find(x => plano(x.nombre) === nombre && plano(x.color) === color);
+    if(!p){ shopNota('', 'Este producto no está en formas.shop' + (claves.length ? ' con ese código. ' : '. ') + sigue); return; }
+    const ficha = fichaDeCatalogo(p);
+    const b = await bajarFotosShop(ficha, vigente, () => {});
+    if(!b) return;
+    await cargarLimites();
+    await bocetoRestaurado;
+    if(!vigente()) return;
+    const cuantas = b.fotos.length === 1 ? '1 foto' : b.fotos.length + ' fotos';
+    const pend = { ...b, raiz: ficha.raiz, nombre: ficha.nombre, medidas: ficha.medidas, areas: ficha.areas, tecInicial: '', tecCat: ficha.tecCat || [],
+      resumen: ficha.nombre + ': ' + cuantas + ' de formas.shop. Tocá otra para cambiarla: el logo queda, revisá dónde.' };
+    if(!frame.hidden){ if(!(await ofrecerFotos(pend))){ shopNota('', ''); return; } }
+    else { // leído de un PDF: el editor no tiene su foto suelta, arranca con la que mejor se mide y el logo de la ficha
+      const tec = canonTecnica($('f_tecnica').value.trim());
+      if(TECNICAS.includes(tec)) pend.tecInicial = tec; // la que dice la ficha
+      shopPendiente = pend;
+      window.__hubArmarSolo();
+      if(!hubLogo && imgLogo) hubLogo = { file: null, src: imgLogo, el: null, puesto: false, reemplaza: null, sumar: false, cm: aCm($('f_medida_w').value) };
+      if(!document.getElementById('bocetoModal').hidden) await window.__bocetoAlAbrir();
+    }
+    shopNota('ok', '✓ ' + cuantas + ' del producto para elegir. Para cambiar la del boceto: «Editar el boceto».');
+  }catch(e){ if(vigente()) shopNota('mal', '⚠ ' + (e && e.message ? e.message : e) + ' ' + sigue); }
+};
+const aCm = t => { const m = String(t || '').match(/^\s*(\d+(?:[.,]\d+)?)\s*(mm|cm)?\s*$/i); return m ? parseFloat(m[1].replace(',', '.')) / (/mm/i.test(m[2] || '') ? 10 : 1) : 0; };
+
 /* el logo del cliente que manda el Hub: a la ficha ya, y al editor apenas hay un área donde ponerlo */
 window.__hubLogo = async m => {
   const previo = hubLogo, file = m.archivo ? new File([m.archivo], m.nombre, { type: m.mime || '' }) : null;
@@ -8484,13 +8600,22 @@ window.__hubLogoAplicado = src => { if(hubLogo && state.logos.length === 1 && st
 function hubColocarLogo(){
   const h = hubLogo;
   if(!h) return;
-  if(h.puesto){ if(!h.el) h.el = state.logos.find(l => l.src === h.src) || null; return; }
+  if(h.puesto){
+    if(!h.el) h.el = state.logos.find(l => l.src === h.src) || null;
+    if(h.el && h.cm && cmPerPx()){ // el de un PDF: con la medida que tenía
+      const l = h.el, w = h.cm / cmPerPx() / frameRect().w, e = w / l.w, cx = l.x + l.w/2, cy = l.y + l.h/2;
+      h.cm = 0; l.w = w; l.h *= e;
+      l.x = clamp(cx - l.w/2, 0, Math.max(0, 1 - l.w)); l.y = clamp(cy - l.h/2, 0, Math.max(0, 1 - l.h));
+      syncLogoUI(); render();
+    }
+    return;
+  }
   if(frame.hidden || !state.zone || active || state.drawMode) return;
   if(!h.reemplaza && state.logos.length && !h.sumar) return;
   h.puesto = true;
   if(h.reemplaza && state.logos.includes(h.reemplaza)){ state.sel = state.logos.indexOf(h.reemplaza); h.el = h.reemplaza; }
   else pendingAdd = true;
-  loadLogoSrc(h.src, h.file.name, /jpe?g/i.test(h.file.type), h.file);
+  loadLogoSrc(h.src, h.file ? h.file.name : 'Logo del boceto', h.file ? /jpe?g/i.test(h.file.type) : /^data:image\/jpe?g/i.test(h.src), h.file);
 }
 
 /* al abrir el boceteador: el producto traído en la ficha entra solo. Si ya hay un boceto
@@ -8499,6 +8624,7 @@ window.__bocetoAlAbrir = async () => {
   if(!shopPendiente) return;
   const p = shopPendiente;
   shopPendiente = null;
+  fotoDelBoceto = null;
   shopFotos = p.fotos; shopNombre = p.nombre; shopResumen = p.resumen; shopRaiz = p.raiz;
   shopGuardada = p.guardada || null; shopBase = p.elegida; paso2Abierto = false;
   shopTecCat = p.tecCat || [];
@@ -13146,6 +13272,7 @@ window.__bocetoSnapshot = () => {
   if(frame.hidden) return null;
   return {
     photoSrc: photo.src, photoName,
+    fotoShop: fotoShopActual ? fotoShopActual.url || undefined : fotoShopGuardada || undefined, // para volver a encontrarla entre las del shop
     zone: state.zone, ruler: state.ruler, rulerVisible: state.rulerVisible,
     rulerCm: $('rulerCm').value,
     prodMedidas: $('prodMedidas').value, auto: state.auto, areasShop: state.areasShop,
@@ -13184,7 +13311,7 @@ window.__bocetoRestore = data => {
     tecnicaAuto = false; shopGuardada = null; shopTecCat = []; pintarTecnicas(); sincronizarTecnica();
     $('prodMedidas').value = ''; state.auto = null; $('autoMedNote').hidden = true; limpiarMedidaProducto();
     state.areasShop = []; pintarAreas();
-    shopFotos = []; pintarGaleria(); galeriaNota(''); shopPendiente = null; obsDelShop = ''; fotoShopActual = null; pintarTecnicas();
+    shopFotos = []; pintarGaleria(); galeriaNota(''); shopPendiente = null; obsDelShop = ''; fotoShopActual = null; fotoShopGuardada = ''; fotoDelBoceto = null; pintarTecnicas();
     ultimaMedicion = null; areaNota('', '', '');
     shopNota('', ''); $('shopRef').value = ''; $('shopResultados').hidden = true;
     $('photoThumb').innerHTML = '📷';
@@ -13219,6 +13346,8 @@ window.__bocetoRestore = data => {
     escalaDeArea = false;
     shopPendiente = null; // una plantilla trae su propio boceto: no se pisa con lo último traído del shop
     fotoShopActual = null;
+    fotoShopGuardada = data.fotoShop || '';
+    fotoDelBoceto = null;
     state.areasShop = Array.isArray(data.areasShop) ? data.areasShop : []; pintarAreas();
     state.lockAspect = !!data.lockAspect; syncLockUI();
     state.unirLogos = typeof data.unirLogos === 'boolean' ? data.unirLogos : undefined;
@@ -13244,6 +13373,7 @@ window.__bocetoRestore = data => {
     if(state.zone) exitDrawMode(); // normaliza el texto del botón de área
     syncLogoUI(); setStepStates(); render();
   };
+  bocetoRestaurado = new Promise(ok => { ['load', 'error'].forEach(t => photo.addEventListener(t, ok, { once: true })); });
   photo.src = data.photoSrc;
 };
 
