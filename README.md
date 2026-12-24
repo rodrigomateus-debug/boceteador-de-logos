@@ -845,6 +845,8 @@ los del mismo modelo) y `hub-logo` pone el logo del cliente en la ficha y en el 
 que la persona escribió no se pisa. El editor ocupa todo el cuadro (`hub-editor` avisa cuando
 se abre, para que el Hub lo agrande). Todo esto es solo adentro del Hub: el generador suelto
 no cambia. Lo que no esté en `catalogo-shop.json` por ser más nuevo cae en «no está».
+Las fotos salen de la página del producto en el shop en ese momento (el shop borra las viejas y las
+del catálogo dejan de existir); si no contesta, van las del catálogo.
 
 Al modificar o repetir un boceto, `hub-fotos` trae las fotos de su producto a la galería del
 editor, con la que tiene ya marcada: solo se ofrecen, no cambia ni la foto, ni el logo, ni

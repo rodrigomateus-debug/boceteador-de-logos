@@ -8342,6 +8342,7 @@ async function traerDelShop(){
     ficha.id = id;
     ficha.raiz = 'id-' + id; // sin catálogo no se sabe la raíz: lo guardado va por código
     ficha.fotos = ficha.fotos.map(u => ({ u }));
+    ficha.deLaPagina = true;
     await elegirProducto(ficha);
   }catch(e){
     shopNota('mal', '⚠ ' + (e && e.message ? e.message : e));
@@ -8351,9 +8352,22 @@ async function traerDelShop(){
   }
 }
 
+/* el shop cambia fotos y borra las viejas: las del catálogo pueden no estar más. Van las que muestra hoy su página; si no
+   contesta en 8 segundos o no trae ninguna, las del catálogo. Las del proveedor siguen siendo las del catálogo */
+async function fotosVigentes(ficha){
+  if(ficha.deLaPagina || !ficha.id) return ficha.fotos;
+  try{
+    const html = await Promise.race([shopFetch('id=' + ficha.id).then(r => r.text()), new Promise((_, mal) => setTimeout(() => mal(new Error('tarda')), 8000))]);
+    const hoy = leerFichaShop(html).fotos;
+    if(hoy.length) return hoy.map(u => ({ u })).concat(ficha.fotos.filter(f => f.prov && !hoy.includes(f.u)));
+  }catch(e){ console.warn('la página del producto ' + ficha.id + ':', e); }
+  return ficha.fotos;
+}
+
 /* las fotos de un producto, bajadas y medidas, y cuál conviene. null: se eligió otro mientras tanto */
 async function bajarFotosShop(ficha, vigente, avisar){
-  const lista = ficha.fotos.slice(0, 8);
+  const lista = (await fotosVigentes(ficha)).slice(0, 8);
+  if(!vigente()) return null;
   /* las áreas del proveedor: cada una con su foto de este color (si ya está entre las del
      shop, esa foto suma el área) */
   for(const a of (ficha.areasProv || [])){
