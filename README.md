@@ -846,6 +846,13 @@ que la persona escribió no se pisa. El editor ocupa todo el cuadro (`hub-editor
 se abre, para que el Hub lo agrande). Todo esto es solo adentro del Hub: el generador suelto
 no cambia. Lo que no esté en `catalogo-shop.json` por ser más nuevo cae en «no está».
 
+Al modificar o repetir un boceto, `hub-fotos` trae las fotos de su producto a la galería del
+editor, con la que tiene ya marcada: solo se ofrecen, no cambia ni la foto, ni el logo, ni
+los textos. Al tocar otra, el logo sigue con su medida; al volver a la primera, todo queda
+donde estaba. Si la foto no es del shop, se suma adelante. Uno leído de un PDF no trae la foto
+suelta: el editor arranca con la que mejor se mide y el logo de la ficha, y si no se aplica no
+se guarda. El boceto guarda de qué foto salió (`boceto.fotoShop`).
+
 **Leer un boceto viejo.** `leerFichaPdf` rearma la ficha desde el PDF (editable o impreso
 desde acá): los textos por el lugar de los títulos, la foto y el logo de las imágenes del
 archivo, los colores y las barras de la hoja dibujada. No abre, y dice por qué, los que
