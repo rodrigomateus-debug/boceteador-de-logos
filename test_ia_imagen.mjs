@@ -27,7 +27,16 @@ assert.deepEqual(await r.json(), { id: 'resp_abc123', status: 'queued' });
 const enviado = JSON.parse(await llamadas[0].init.body.text());
 assert.equal(enviado.input[0].content[1].image_url, foto);
 assert.match(enviado.input[0].content[0].text, /Formas Publicitarias[\s\S]*Taza/);
-assert.equal(enviado.model, 'gpt-5-mini');
+assert.equal(enviado.model, 'gpt-6.3-astra');
+
+// una variable OPENAI_MODEL que quedó en un modelo dado de baja se ignora; una vigente se respeta
+for (const [variable, usado] of [['gpt-5-mini', 'gpt-6.3-astra'], ['gpt-5-mini-2025-08-07\n', 'gpt-6.3-astra'], ['gpt-6.2-sol', 'gpt-6.2-sol']]) {
+  responder(new Response('{"id":"resp_abc123","status":"queued"}'));
+  await onRequest({ env: { ...env, OPENAI_MODEL: variable }, request: new Request('https://x/api/ia-imagen', {
+    method: 'POST', headers: { 'x-formas-clave': 'clave-prueba' }, body: JSON.stringify({ action: 'start', mode: 'fondo-blanco', image: foto }),
+  }) });
+  assert.equal(JSON.parse(await llamadas[0].init.body.text()).model, usado);
+}
 
 // si OpenAI rechaza los parámetros opcionales (400), se reintenta con lo mínimo y la foto sigue entera
 responder(new Response('malo', { status: 400 }), new Response('{"id":"resp_def456","status":"queued"}'));

@@ -911,7 +911,7 @@ Settings → Variables and Secrets, en *Production* y en *Preview*):
 |---|---|
 | `OPENAI_API_KEY` | Obligatoria. Key de https://platform.openai.com |
 | `FORMAS_IA_CLAVE` | Obligatoria. Clave compartida que la app le pide al usuario |
-| `OPENAI_MODEL` | Opcional. Modelo conductor (default `gpt-5-mini`) |
+| `OPENAI_MODEL` | Opcional. Modelo conductor (default `gpt-6.3-astra`). Si quedó en uno dado de baja (`gpt-5-mini` y familia), se ignora |
 | `OPENAI_IMAGE_MODEL` | Opcional. Modelo de imagen (default `gpt-image-2.5-sunburst`) |
 | `OPENAI_IMAGE_QUALITY` | Opcional. `low` / `medium` / `high` / `xhigh` / `max` (default `medium`) |
 

@@ -18,13 +18,23 @@
  * Variables (Cloudflare → Workers & Pages → este proyecto → Settings → Variables and Secrets):
  *   OPENAI_API_KEY        obligatoria
  *   FORMAS_IA_CLAVE       obligatoria — clave compartida que pide la app
- *   OPENAI_MODEL          opcional — modelo "conductor" (default gpt-5-mini)
+ *   OPENAI_MODEL          opcional — modelo "conductor" (default gpt-6.3-astra, el más potente)
  *   OPENAI_IMAGE_MODEL    opcional — modelo de imagen (default gpt-image-2.5-sunburst,
  *                         el más fiel editando; gpt-image-2.5-flare = más rápido)
  *   OPENAI_IMAGE_QUALITY  opcional — low | medium | high | xhigh | max (default medium)
  */
 
 const OPENAI = 'https://api.openai.com/v1';
+
+/* Modelo "conductor": el que lee el pedido y maneja al de imagen. OpenAI dio de baja la familia
+   gpt-5 el 11/12/2026 (https://developers.openai.com/api/docs/deprecations). Si la variable
+   OPENAI_MODEL de Cloudflare quedó apuntando a uno de esos, se ignora: si no, la IA seguiría cortada. */
+const CONDUCTOR = 'gpt-6.3-astra';
+const DADOS_DE_BAJA = /^(gpt-5|gpt-5-(mini|nano|pro)|o3|o3-pro)(-\d{4}-\d{2}-\d{2})?$/;
+const conductor = (env) => {
+  const elegido = String(env.OPENAI_MODEL || '').trim();
+  return elegido && !DADOS_DE_BAJA.test(elegido) ? elegido : CONDUCTOR;
+};
 
 /* El "estilo Formas": reglas de marca fijas que acompañan a TODA imagen.
    Es la fuente de verdad del look — se ajusta acá, no en el HTML. */
@@ -182,7 +192,7 @@ async function atender({ request: req, env }) {
       method: 'POST',
       headers: auth,
       body: new Blob(JSON.stringify({
-        model: env.OPENAI_MODEL || 'gpt-5-mini',
+        model: conductor(env),
         background: true,
         store: true,
         input: [{
