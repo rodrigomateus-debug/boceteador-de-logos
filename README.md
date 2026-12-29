@@ -959,6 +959,10 @@ PNG (con su transparencia) y vuelve sin fondo; las reglas de cómo se edita un
 logo (cambiar solo lo pedido, gráfico plano para imprimir) están en
 `ESTILO_LOGO`, en la misma función.
 
+«Quitale el fondo» y «Pasalo a un solo color» (negro o blanco), escritos así y sin
+nada más, se resuelven en el navegador: sale exacto, al instante y sin gastar. Con
+«Probar de nuevo», el mismo pedido va a la IA.
+
 ### Si la IA no anda
 
 Debajo del botón sale un mensaje claro. El motivo técnico queda en la consola del
