@@ -5,36 +5,26 @@
  * El navegador nunca ve la API key: le pega a esta función con la clave
  * compartida de Formas (header x-formas-clave) y la función llama a OpenAI.
  *
- * Generar una imagen tarda bastante, así que se usa la Responses API en modo
- * background: OpenAI encola el trabajo y el navegador consulta el estado cada
- * unos segundos. Cada llamada a esta función responde en milisegundos.
+ * El modelo de imagen más nuevo contesta con la imagen en la misma llamada. El de
+ * respaldo usa la Responses API en modo background: OpenAI encola el trabajo y el
+ * navegador consulta el estado cada unos segundos.
  *
  *   POST {action:'start', mode:'fondo-blanco'|'situacion'|'resolucion', image:<dataURL>, producto?, ancho?, alto?}
  *   POST {action:'start', mode:'logo', image:<dataURL png>, pedido, ancho?, alto?}
- *     → {id, status}
+ *     → {id, status, intento}, o {status:'completed', image} si el modelo contesta con la imagen directamente
  *   POST {action:'estado', id}
- *     → {status:'queued'|'in_progress'|'completed'|'failed', image?, error?}
+ *     → {status:'queued'|'in_progress'|'completed'|'failed', image?, error?, cambiarModelo?}
+ *   cambiarModelo: el modelo se cayó con el trabajo ya encolado. La app vuelve a mandar el start con
+ *   evitar:[intento] y sigue con el próximo modelo.
  *
  * Variables (Cloudflare → Workers & Pages → este proyecto → Settings → Variables and Secrets):
  *   OPENAI_API_KEY        obligatoria
  *   FORMAS_IA_CLAVE       obligatoria — clave compartida que pide la app
- *   OPENAI_MODEL          opcional — modelo "conductor" (default gpt-6.3-astra, el más potente)
- *   OPENAI_IMAGE_MODEL    opcional — modelo de imagen (default gpt-image-2.5-sunburst,
- *                         el más fiel editando; gpt-image-2.5-flare = más rápido)
  *   OPENAI_IMAGE_QUALITY  opcional — low | medium | high | xhigh | max (default medium)
+ *
+ * Qué modelos se usan y qué pasa si uno se da de baja: ../_modelos.js.
  */
-
-const OPENAI = 'https://api.openai.com/v1';
-
-/* Modelo "conductor": el que lee el pedido y maneja al de imagen. OpenAI dio de baja la familia
-   gpt-5 el 11/12/2026 (https://developers.openai.com/api/docs/deprecations). Si la variable
-   OPENAI_MODEL de Cloudflare quedó apuntando a uno de esos, se ignora: si no, la IA seguiría cortada. */
-const CONDUCTOR = 'gpt-6.3-astra';
-const DADOS_DE_BAJA = /^(gpt-5|gpt-5-(mini|nano|pro)|o3|o3-pro)(-\d{4}-\d{2}-\d{2})?$/;
-const conductor = (env) => {
-  const elegido = String(env.OPENAI_MODEL || '').trim();
-  return elegido && !DADOS_DE_BAJA.test(elegido) ? elegido : CONDUCTOR;
-};
+import { OPENAI, intentos, listaVigente, olvidarLista, clasificar, pasaAlSiguiente, MENSAJES, avisarHub } from '../_modelos.js';
 
 /* El "estilo Formas": reglas de marca fijas que acompañan a TODA imagen.
    Es la fuente de verdad del look — se ajusta acá, no en el HTML. */
@@ -91,12 +81,24 @@ function promptSituacion(o) {
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json' } });
 
-/* el motivo de un rechazo de OpenAI, legible: viene en {error:{message}} (clave sin crédito,
-   organización sin verificar, modelo inexistente…). Es lo que la app le muestra al vendedor. */
-async function motivo(r) {
+/* el rechazo de OpenAI: viene en {error:{message, code}} (clave sin crédito, organización sin
+   verificar, modelo inexistente…). Con eso se elige qué decirle a la persona. */
+async function leerError(r) {
   const texto = await r.text();
-  try { return String(JSON.parse(texto).error.message || texto).slice(0, 600); } catch { return texto.slice(0, 600); }
+  let e = {};
+  try { e = JSON.parse(texto).error || {}; } catch { /* una página de error, no JSON */ }
+  return { status: r.status, code: e.code, message: String(e.message || texto).slice(0, 600) };
 }
+
+/* el motivo técnico queda en los registros de Cloudflare y, si hay que arreglar algo, en Salud del Hub */
+function fallo(ctx, { tipo, detalle }, modelo, estado) {
+  console.error('ia-imagen:', tipo, detalle);
+  if (tipo !== 'contenido' && tipo !== 'limite') avisarHub(ctx, { tipo, modelo, estado });
+}
+
+/* armado a mano para no volver a serializar la imagen (ver sacarCampo) */
+const imagen = (png) => new Response(new Blob(['{"status":"completed","image":"data:image/png;base64,', png, '"}']),
+  { headers: { 'content-type': 'application/json' } });
 
 /* ponytail: el plan Free de Workers corta a los 10 ms de CPU por llamada, y pasar por JSON
    (parse, stringify y codificar) una foto de 6 MB gasta ~15 ms. Por eso la foto (en start) y
@@ -126,17 +128,18 @@ function sacarCampo(bytes, campo) {
 
 /* Si algo se rompe adentro (una conexión con OpenAI que se corta, una respuesta inesperada),
    Cloudflare contesta una página de error 500 sin explicación (error 1101) y la app no puede
-   decir qué pasó. Así el motivo llega a la app y queda en los logs de la función. */
+   decir qué pasó. Así la app recibe un mensaje claro y el motivo queda en los logs de la función. */
 export async function onRequest(ctx) {
   try {
     return await atender(ctx);
   } catch (e) {
     console.error('ia-imagen:', (e && e.stack) || e);
-    return json({ error: 'La función de IA falló', detalle: String((e && e.message) || e).slice(0, 300) }, 500);
+    return json({ error: MENSAJES.otro, detalle: String((e && e.message) || e).slice(0, 300) }, 500);
   }
 }
 
-async function atender({ request: req, env }) {
+async function atender(ctx) {
+  const { request: req, env } = ctx;
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
 
   // las variables se pegan a mano en Cloudflare y a veces traen un salto de línea, espacios,
@@ -188,31 +191,13 @@ async function atender({ request: req, env }) {
       + (tecnica ? `\n\nSi el producto tiene un logo aplicado, la técnica de aplicación elegida es: ${tecnica}. Hacé que el logo se vea aplicado con esa técnica de forma realista y coherente con el material — por ejemplo: bordado = relieve de hilos y puntadas visibles; grabado láser = hundido en el material, sin tinta, en el tono del propio material; serigrafía o tampografía = capa de tinta plana y pareja adherida a la superficie; vinilo = recorte aplicado con un leve brillo; sublimación = tinta integrada a la tela sin relieve. El acabado debe seguir la curvatura y la luz del producto, y el logo debe conservar exactamente su forma, colores, posición y tamaño.` : ''));
 
     // los bytes de la foto van tal cual en el lugar de HUECO (ver sacarCampo)
-    const crear = (tool, forzarTool) => fetch(`${OPENAI}/responses`, {
+    const mandar = (ruta, cuerpo) => fetch(`${OPENAI}/${ruta}`, {
       method: 'POST',
       headers: auth,
-      body: new Blob(JSON.stringify({
-        model: conductor(env),
-        background: true,
-        store: true,
-        input: [{
-          role: 'user',
-          content: [
-            { type: 'input_text', text: prompt },
-            { type: 'input_image', image_url: HUECO },
-          ],
-        }],
-        tools: [tool],
-        ...(forzarTool ? { tool_choice: { type: 'image_generation' } } : {}),
-      }).split(HUECO).flatMap((parte, k) => k ? [foto, parte] : [parte])),
+      body: new Blob(JSON.stringify(cuerpo).split(HUECO).flatMap((parte, k) => k ? [foto, parte] : [parte])),
     });
 
     const quality = env.OPENAI_IMAGE_QUALITY || 'medium';
-    // GPT Image 2.5 (sept 2026): 'sunburst' es el de máxima precisión de edición
-    // — la prioridad acá es que el producto y el logo salgan fieles, aunque tarde
-    // más; 'flare' es la alternativa rápida. Ya trabaja siempre en alta fidelidad,
-    // así que input_fidelity no va: si se pasa, la request falla.
-    const imgModel = env.OPENAI_IMAGE_MODEL || 'gpt-image-2.5-sunburst';
     // fondo blanco y situación salen siempre 1:1: las fotos cuadradas entran
     // parejas en la ficha y en el catálogo. "Más resolución" conserva la
     // proporción de la foto original (apaisada, vertical o cuadrada) para que
@@ -227,15 +212,49 @@ async function atender({ request: req, env }) {
     }
     // el logo vuelve sin fondo, listo para apoyarlo sobre el producto
     const fondo = body.mode === 'logo' ? { background: 'transparent' } : {};
-    let r = await crear({ type: 'image_generation', model: imgModel, action: 'edit', size, quality, ...fondo }, true);
-    if (r.status === 400) {
-      // los parámetros opcionales varían según la versión del modelo de imagen:
-      // si alguno deja de aceptarse, se reintenta con lo mínimo indispensable
-      r = await crear({ type: 'image_generation', model: imgModel, size }, false);
+    // los modelos ya trabajan siempre en alta fidelidad: input_fidelity no va, si se pasa la request falla
+
+    const porImagenes = (i) => mandar('images/edits', {
+      model: i.imagen, images: [{ image_url: HUECO }], prompt, size, quality, output_format: 'png', store: false, ...fondo,
+      // con complejidad alta (la de fábrica) la IA cambia más cosas de las pedidas: solo para armar una escena
+      ...(body.mode === 'situacion' ? {} : { complexity: 'low' }),
+    });
+    const porResponses = (i) => mandar('responses', {
+      model: i.conductor,
+      background: true,
+      store: true,
+      input: [{
+        role: 'user',
+        content: [
+          { type: 'input_text', text: prompt },
+          { type: 'input_image', image_url: HUECO },
+        ],
+      }],
+      tools: [{ type: 'image_generation', model: i.imagen, action: 'edit', size, quality, ...fondo }],
+      tool_choice: { type: 'image_generation' },
+    });
+
+    const evitar = Array.isArray(body.evitar) ? body.evitar.map(String) : [];
+    let ultimo = { tipo: 'modelo', detalle: 'No quedan modelos para probar' };
+    for (const i of intentos(await listaVigente(apiKey)).filter(x => !evitar.includes(x.clave))) {
+      const r = await (i.via === 'imagenes' ? porImagenes(i) : porResponses(i));
+      if (r.ok && i.via === 'responses') {
+        const d = await r.json();
+        return json({ id: d.id, status: d.status, intento: i.clave });
+      }
+      if (r.ok) {
+        const [d, png] = sacarCampo(new Uint8Array(await r.arrayBuffer()), 'b64_json');
+        if (png && d.data && d.data[0]) return imagen(png);
+        ultimo = { tipo: 'otro', detalle: 'La respuesta no trajo una imagen' };
+        break; // ya se cobró: no se prueba otro
+      }
+      const e = await leerError(r);
+      ultimo = { tipo: clasificar(e), detalle: `${i.clave}: ${r.status} ${e.message}` };
+      fallo(ctx, ultimo, i.clave, r.status);
+      if (!pasaAlSiguiente(ultimo.tipo)) break;
+      olvidarLista();
     }
-    if (!r.ok) return json({ error: 'OpenAI rechazó el pedido (' + r.status + ')', detalle: await motivo(r) }, 502);
-    const d = await r.json();
-    return json({ id: d.id, status: d.status });
+    return json({ error: MENSAJES[ultimo.tipo], detalle: ultimo.detalle }, 502);
   }
 
   /* ---- consultar el estado ---- */
@@ -244,7 +263,7 @@ async function atender({ request: req, env }) {
     if (!/^resp_[A-Za-z0-9_-]{6,}$/.test(id)) return json({ error: 'id inválido' }, 400);
 
     const r = await fetch(`${OPENAI}/responses/${id}`, { headers: auth });
-    if (!r.ok) return json({ error: 'No pude consultar el estado (' + r.status + ')', detalle: await motivo(r) }, 502);
+    if (!r.ok) return json({ error: 'No pude consultar cómo va la imagen. Probá de nuevo en un rato.', detalle: r.status + ' ' + (await leerError(r)).message }, 502);
     const [d, pngBytes] = sacarCampo(new Uint8Array(await r.arrayBuffer()), 'result');
 
     if (d.status === 'completed') {
@@ -254,15 +273,17 @@ async function atender({ request: req, env }) {
           .flatMap(o => o.content || [])
           .filter(c => c.type === 'output_text')
           .map(c => c.text).join(' ').slice(0, 400);
-        return json({ status: 'failed', error: 'El modelo no devolvió una imagen.' + (texto ? ' Dijo: ' + texto : '') });
+        return json({ status: 'failed', error: 'La IA no devolvió una imagen.' + (texto ? ' Dijo: ' + texto : '') });
       }
-      // armado a mano para no volver a serializar la imagen (ver sacarCampo)
-      const png = call.result === HUECO ? pngBytes : call.result;
-      return new Response(new Blob(['{"status":"completed","image":"data:image/png;base64,', png, '"}']),
-        { headers: { 'content-type': 'application/json' } });
+      return imagen(call.result === HUECO ? pngBytes : call.result);
     }
     if (d.status === 'failed' || d.status === 'cancelled' || d.status === 'incomplete') {
-      return json({ status: 'failed', error: (d.error && d.error.message) || 'La generación falló en OpenAI.' });
+      const e = d.error || {};
+      const falla = { tipo: clasificar({ code: e.code, message: e.message }), detalle: e.message || 'La generación falló en OpenAI' };
+      fallo(ctx, falla, String(d.model || ''), 0);
+      const cambiar = pasaAlSiguiente(falla.tipo);
+      if (cambiar) olvidarLista();
+      return json({ status: 'failed', error: MENSAJES[falla.tipo], detalle: falla.detalle, ...(cambiar ? { cambiarModelo: true } : {}) });
     }
     return json({ status: d.status }); // queued | in_progress
   }

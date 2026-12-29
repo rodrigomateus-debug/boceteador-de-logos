@@ -897,10 +897,10 @@ ajustar el estilo se edita ese archivo, no el HTML.
 
 **Cómo funciona por dentro:** el navegador nunca ve la API key. Le pega a la
 función (`/api/ia-imagen`) con una clave compartida (header `x-formas-clave`,
-se pide una sola vez y queda en el navegador); la función crea el trabajo en la
-Responses API de OpenAI en modo *background* y el navegador consulta el estado
-cada 4 segundos, así que ninguna llamada queda esperando aunque la imagen tarde
-minutos. La foto y la imagen generada pasan por la función sin convertirse a
+se pide una sola vez y queda en el navegador); la función le pide la imagen a
+OpenAI y contesta cuando está. El camino de respaldo encola el trabajo en la
+Responses API en modo *background* y el navegador consulta el estado cada 4
+segundos. La foto y la imagen generada pasan por la función sin convertirse a
 texto: el plan gratis de Cloudflare corta a los 10 ms de CPU por llamada (ver
 el comentario `ponytail:` en el archivo). Prueba: `node test_ia_imagen.mjs`.
 
@@ -911,16 +911,17 @@ Settings → Variables and Secrets, en *Production* y en *Preview*):
 |---|---|
 | `OPENAI_API_KEY` | Obligatoria. Key de https://platform.openai.com |
 | `FORMAS_IA_CLAVE` | Obligatoria. Clave compartida que la app le pide al usuario |
-| `OPENAI_MODEL` | Opcional. Modelo conductor (default `gpt-6.3-astra`). Si quedó en uno dado de baja (`gpt-5-mini` y familia), se ignora |
-| `OPENAI_IMAGE_MODEL` | Opcional. Modelo de imagen (default `gpt-image-2.5-sunburst`) |
 | `OPENAI_IMAGE_QUALITY` | Opcional. `low` / `medium` / `high` / `xhigh` / `max` (default `medium`) |
 
-Las imágenes las genera **GPT Image 2.5**, en su variante `sunburst`: es la de
-mayor precisión al editar, la que mejor conserva el producto y el logo tal cual
-son. Tarda más que la alternativa rápida, y esa es la decisión tomada acá — en
-un boceto que se le muestra al cliente, la fidelidad vale más que unos segundos.
-Si en algún momento se prefiere velocidad, se cambia `OPENAI_IMAGE_MODEL` a
-`gpt-image-2.5-flare` y se redespliega, sin tocar código.
+**Qué modelos se usan** está en un solo lugar, `functions/_modelos.js`: siempre el
+último y más potente de OpenAI (hoy `gpt-image-2.6-sunburst`). La función le pide a
+OpenAI la lista de modelos vigentes, así que una versión nueva de la misma familia
+entra sola; si no acepta el pedido, sigue con la anterior. Si un modelo se da de
+baja, se prueba el siguiente de la lista sin que nadie lo note. Por falta de saldo,
+límite, clave o contenido no se prueba otro: gastaría de más.
+
+`GET /api/ia-modelos` dice qué modelos se están usando y si siguen vigentes. Lo mira
+una vez por día Salud del Hub, que avisa antes de una baja y cuando cambia el modelo.
 
 Después de setearlas hay que redesplegar el sitio (Deployments → el último →
 Retry deployment). Costo orientativo: unos centavos de dólar por imagen en
@@ -960,16 +961,18 @@ logo (cambiar solo lo pedido, gráfico plano para imprimir) están en
 
 ### Si la IA no anda
 
-Cuando algo falla, el mensaje debajo del botón dice el motivo real. Los más
-comunes y qué hacer:
+Debajo del botón sale un mensaje claro. El motivo técnico queda en la consola del
+navegador, en los registros de la función en Cloudflare y (tipo de falla y modelo,
+sin datos del pedido) en Salud del Hub. Los más comunes:
 
 | Mensaje | Qué hacer |
 |---|---|
 | «La IA no está configurada: faltan OPENAI_API_KEY y/o FORMAS_IA_CLAVE…» | Cargar las variables en Cloudflare (en *Production* **y** en *Preview*) y redesplegar |
 | «Clave incorrecta» | La clave que se tipeó no coincide con `FORMAS_IA_CLAVE`: tocar el botón de nuevo y escribirla bien |
-| «OpenAI rechazó el pedido (401)…» | La `OPENAI_API_KEY` es inválida o se revocó |
-| «OpenAI rechazó el pedido (403): …organization must be verified…» | Verificar la organización en platform.openai.com → Settings → Organization (los modelos de imagen lo exigen) |
-| «OpenAI rechazó el pedido (429)…» | Sin crédito o límite de uso: revisar Billing en platform.openai.com |
+| «La IA se quedó sin saldo…» | Revisar Billing en platform.openai.com |
+| «La IA no está disponible en este momento…» | La `OPENAI_API_KEY` se revocó, falta verificar la organización en platform.openai.com o ningún modelo de la lista responde: ver el motivo en Salud del Hub |
+| «La IA está recibiendo muchos pedidos juntos…» | Esperar un minuto |
+| «La IA no aceptó este pedido por sus reglas de contenido…» | Cambiar el texto o la imagen |
 | «Esta dirección no tiene la función de IA» | Se está usando otra dirección (la vieja de Netlify o el archivo local): entrar por formas-bocetos-con-logo.pages.dev |
 | «El servidor de la IA falló (error 5xx)» | Error de Cloudflare: si se repite, revisar los logs de la función en Cloudflare |
 

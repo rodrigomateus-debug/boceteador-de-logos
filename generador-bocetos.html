@@ -4053,8 +4053,9 @@ async function iaFetch(payload, clave){
     throw iaError('El servidor de la IA falló (error ' + r.status + '). Probá de nuevo en un rato.', true);
   }
   if(!r.ok){
-    const det = d.detalle ? ': ' + String(d.detalle).slice(0, 300) : '';
-    throw iaError((d.error || ('Error ' + r.status)) + det, r.status >= 500 && r.status !== 503);
+    // el motivo técnico (en inglés) queda en la consola y en el Hub: a la persona, solo el mensaje claro
+    if(d.detalle) console.warn('IA:', d.detalle);
+    throw iaError(d.error || 'La IA no pudo hacer la imagen. Probá de nuevo en un rato.', r.status >= 500 && r.status !== 503);
   }
   return d;
 }
@@ -4068,25 +4069,36 @@ async function iaGenerarImagen(original, mode, opts, setS){
   let img = await iaDownscale(original, 1536, mode === 'logo');
   if(img.length > 6e6) img = await iaDownscale(original, 1024, mode === 'logo'); // PNG pesado: más chico
   setS('Enviando a la IA…');
-  const start = await iaFetch(Object.assign({ action:'start', mode, image: img }, opts || {}), clave);
   const t0 = Date.now();
-  let estado, fallas = 0;
+  const reloj = setInterval(() => { if(Date.now() - t0 > 4000) setS('La IA está trabajando… (' + Math.round((Date.now() - t0) / 1000) + ' s)'); }, 4000);
+  try{
+    // si el modelo se dio de baja, la función avisa (cambiarModelo) y se manda otra vez sin ese
+    const evitar = [];
+    while(true){
+      const start = await iaFetch(Object.assign({ action:'start', mode, image: img, evitar }, opts || {}), clave);
+      const estado = start.status === 'completed' ? start : await iaEsperar(start.id, clave, t0);
+      if(estado.status === 'completed') return estado.image;
+      if(estado.detalle) console.warn('IA:', estado.detalle);
+      if(!estado.cambiarModelo || !start.intento || evitar.includes(start.intento)) throw new Error(estado.error || 'La IA no pudo hacer la imagen. Probá de nuevo en un rato.');
+      evitar.push(start.intento);
+    }
+  }finally{ clearInterval(reloj); }
+}
+/* espera a que el trabajo termine: devuelve el estado final (completed o failed) */
+async function iaEsperar(id, clave, t0){
+  let fallas = 0;
   while(true){
     await new Promise(r => setTimeout(r, 4000));
     if(Date.now() - t0 > 5 * 60 * 1000) throw new Error('La IA tardó más de 5 minutos. Probá de nuevo en un rato.');
     try{
-      estado = await iaFetch({ action:'estado', id: start.id }, clave);
+      const estado = await iaFetch({ action:'estado', id }, clave);
       fallas = 0;
+      if(estado.status === 'completed' || estado.status === 'failed') return estado;
     }catch(err){
       // un corte de red o del servidor en una consulta no pierde el trabajo: se vuelve a consultar
       if(!err.reintentable || ++fallas > 3) throw err;
-      continue;
     }
-    if(estado.status === 'completed') break;
-    if(estado.status === 'failed') throw new Error(estado.error || 'La generación falló.');
-    setS('La IA está trabajando… (' + Math.round((Date.now() - t0) / 1000) + ' s)');
   }
-  return estado.image;
 }
 
 /* medidas en píxeles de una imagen (data URL) */
