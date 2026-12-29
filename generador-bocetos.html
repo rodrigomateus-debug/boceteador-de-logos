@@ -4213,6 +4213,15 @@ $('iaLogoCerrar').addEventListener('click', cerrarIaLogo);
 document.querySelectorAll('#iaLogoSug button').forEach(b => b.addEventListener('click', () => {
   $('iaLogoPedido').value = b.textContent; $('iaLogoPedido').focus();
 }));
+/* los dos pedidos que no necesitan IA. Solo si el texto dice eso y nada más: con cualquier agregado, va a la IA */
+function pedidoSinIa(texto){
+  const t = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.,:;!¡]/g, ' ').replace(/\s+/g, ' ').trim();
+  const sinFavor = t.replace(/^por favor | por favor$/g, '');
+  if(/^(quita|saca|borra|elimina)(r|le|me|melo|selo)? (el )?fondo$/.test(sinFavor)) return { accion: 'fondo' };
+  const m = /^(?:pasa|pone|pinta|hace)(?:r|lo|me|melo|le)?(?: (?:todo|el logo))? (?:(?:a|en|de) (?:un|1)(?: solo| unico)? color(?: (?:en |todo )?(negro|blanco))?|(?:a|en|de|todo) (negro|blanco))$/.exec(sinFavor);
+  if(!m) return null;
+  return (m[1] || m[2]) === 'blanco' ? { accion: 'color', hex: '#ffffff', nom: 'blanco' } : { accion: 'color', hex: '#000000', nom: 'negro' };
+}
 $('iaLogoGo').addEventListener('click', async () => {
   if(!iaLogo) return;
   const pedido = $('iaLogoPedido').value.trim();
@@ -4221,8 +4230,19 @@ $('iaLogoGo').addEventListener('click', async () => {
   if(!pedido){ setS('Escribí qué querés hacer con el logo.'); $('iaLogoPedido').focus(); return; }
   const yo = iaLogo, corrida = ++iaLogoCorrida;
   const vigente = () => corrida === iaLogoCorrida;
+  const directo = pedidoSinIa(pedido);
+  const yaDirecto = yo.directo === pedido; // «Probar de nuevo» con el mismo pedido: ahora sí, la IA
+  yo.directo = null;
   yo.result = null; iaLogoVista(true);
   try{
+    const exacto = directo && !yaDirecto ? await window.__logoSinIa(directo, yo.base).catch(() => null) : null;
+    if(!vigente()) return;
+    if(exacto){
+      yo.result = exacto; yo.directo = pedido;
+      setS((directo.accion === 'fondo' ? 'Listo, sin fondo.' : 'Listo, todo en ' + directo.nom + '. Lo blanco de adentro quedó calado.')
+        + ' Se hizo sin IA. Si no quedó como querías, tocá «Probar de nuevo» y lo hace la IA.');
+      return;
+    }
     const m = await medirImagen(yo.base);
     const image = await iaGenerarImagen(yo.base, 'logo', { pedido, ancho: m && m.w, alto: m && m.h }, t => { if(vigente()) setS(t); });
     if(!vigente()) return;
@@ -4236,7 +4256,7 @@ $('iaLogoGo').addEventListener('click', async () => {
 });
 $('iaLogoSeguir').addEventListener('click', () => {
   if(!iaLogo || !iaLogo.result) return;
-  iaLogo.base = iaLogo.result; iaLogo.result = null;
+  iaLogo.base = iaLogo.result; iaLogo.result = null; iaLogo.directo = null; $('iaLogoStatus').hidden = true;
   $('iaLogoAntes').src = iaLogo.base;
   $('iaLogoPedido').value = '';
   iaLogoVista(false);
@@ -9727,6 +9747,33 @@ function colorDeBorde(img){
     return hexDe(Math.round(best.r/best.n), Math.round(best.g/best.n), Math.round(best.b/best.n));
   }catch(e){ return null; }
 }
+
+/* «Quitale el fondo» y «Pasalo a un solo color» del modal de IA, resueltos acá mismo: sale exacto, al
+   instante y sin gastar. Devuelve el PNG, o null si no se puede (lo hace la IA). */
+window.__logoSinIa = async ({ accion, hex }, src) => {
+  const im = await cargarImagen(src), W = im.naturalWidth, H = im.naturalHeight;
+  if(!W || !H) return null;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(im, 0, 0);
+  const fondo = colorDeBorde(im);
+  // cuántos píxeles se ven, y cuántos de esos son blancos
+  const contar = () => {
+    const d = x.getImageData(0, 0, W, H).data; let ve = 0, bl = 0;
+    for(let i = 0; i < d.length; i += 4) if(d[i+3] > 127){ ve++; if(d[i] > 244 && d[i+1] > 244 && d[i+2] > 244) bl++; }
+    return { ve, bl };
+  };
+  if(fondo) quitarColores(x, W, H, { colors: [fondo], tol: 24 });
+  else if(accion === 'fondo') return null;
+  let n = contar();
+  if(n.ve < W * H * .002) return null; // se fue casi todo: no era un fondo
+  if(accion === 'color'){
+    // lo blanco de adentro (letras caladas) queda hueco, salvo que el logo sea blanco
+    if(n.bl && n.bl < n.ve * .8) quitarColores(x, W, H, { colors: ['#ffffff'], tol: 12 });
+    x.globalCompositeOperation = 'source-in'; x.fillStyle = hex; x.fillRect(0, 0, W, H);
+  }
+  return c.toDataURL('image/png');
+};
 
 function bgRender(){
   if(!bgSrc) return;
